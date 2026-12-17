@@ -47,7 +47,9 @@ setdefault MAX_LIVE_MB "${MAX_LIVE_MB:-0}"
 # 4. Signing keys, created once. A placeholder lets the first deploy pass; rotateKeys then
 #    makes the real keys, which are stored as JWKS and deployed.
 deploy() { npx convex deploy -y --typecheck disable --codegen disable >/dev/null; }
-if [ -z "$(npx convex env get JWKS 2>/dev/null || true)" ]; then
+# A JWKS still holding the placeholder means an earlier run stopped partway: make the keys again.
+CURRENT_JWKS="$(npx convex env get JWKS 2>/dev/null || true)"
+if [ -z "$CURRENT_JWKS" ] || printf '%s' "$CURRENT_JWKS" | grep -q '"privateKey":"bootstrap"'; then
   echo "dev-backend: creating signing keys"
   npx convex env set JWKS "$(node docker/bootstrap-jwks.mjs)" >/dev/null
   deploy
