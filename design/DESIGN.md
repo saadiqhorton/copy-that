@@ -141,3 +141,18 @@ after 1.8 seconds.
   returns to where it came from.
 - Visible focus ring: a 2px `--accent-ring` outline offset by 2px.
 - Touch targets are at least 40px (44px on touch devices).
+
+## Themes on every screen
+
+Every screen and component ships in both Light and Midnight. The design system shows each screen
+with Light above Midnight.
+
+## Sign-in and unlock screens
+- **Sign in:** one "Continue with Google" button and the note "You only do this once on each
+  device. After that, your passphrase is all you need."
+- **Create passphrase:** first time only.
+- **Welcome back (unlock):** the logo, "Welcome back", the linked account (avatar, email,
+  "Linked with Google", Switch), a passphrase field with focus, "Keep unlocked on this device"
+  (off by default), a primary Unlock button and "Forgot your passphrase?".
+- The header's **Lock** button returns here; unlocking again never asks for Google.
+

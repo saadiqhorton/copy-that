@@ -52,10 +52,27 @@ be confirmed before launch.)
 Google sign-in can't double as an encryption key (Google never gives the app a secret only the
 user knows). So there are two steps:
 
-1. **Sign in with Google.** Proves who you are, protects the account, cuts down spam accounts.
-2. **Unlock with your clipboard passphrase.** Set once, on first use. Typed on each new device
-   (it can be remembered on trusted devices). This passphrase is the only thing that can decrypt
-   your items, and it never leaves the browser.
+1. **Link Google, once per device.** Proves who you are, protects the account, cuts down spam
+   accounts. The Convex Auth session is long-lived and refreshes itself, so you don't see Google
+   again on that device unless you sign out.
+2. **Unlock with your clipboard passphrase.** Set once, on first use. After that it is the only
+   thing you type: every return visit opens on a "Welcome back" screen with your linked account,
+   a passphrase field and Unlock. This passphrase is the only thing that can decrypt your items,
+   and it never leaves the browser.
+
+Day to day:
+
+| Situation | What you do |
+| --- | --- |
+| First time ever | Google, then create a passphrase |
+| New device | Google once, then the passphrase |
+| Coming back, or after locking | Passphrase only |
+| "Keep unlocked on this device" ticked | Nothing: it opens unlocked |
+
+The clipboard locks when you press Lock in the header, after 30 minutes idle, or when the tab
+closes (unless kept unlocked). Locking forgets the decrypted key but keeps the Google session, so
+unlocking is passphrase only. The passphrase can't replace Google on a new device: it never
+leaves the browser, so the server needs the Google link to know whose encrypted items to send.
 
 How it works:
 
