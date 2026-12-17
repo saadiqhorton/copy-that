@@ -4,6 +4,17 @@ All notable changes to Copy That are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Fixed
+
+- Preview focus stays inside the dialog and returns on close. Preview actions remain reachable on short landscape screens.
+- Confirming a character with an input method editor no longer opens a search result.
+- Browser verification preserves local credentials and isolates its Docker resources.
+- CI checks UI changes pushed to main against the previous revision. Dependency checks include transitive packages.
+- Long text previews now scroll and start at the top.
+- Space now closes the preview, as the hint says.
+- The search box footer now lists only Esc. It used to promise arrow keys, Enter, Space and Delete, which did nothing there.
+- Enter in the search box now opens the highlighted result, as the Enter keycap on that row says.
+
 ## [0.1.0] - 2026-12-17
 
 ### Added

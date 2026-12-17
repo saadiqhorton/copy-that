@@ -1,5 +1,6 @@
 import {
   Fragment,
+  useEffect,
   useState,
   type ButtonHTMLAttributes,
   type ChangeEvent,
@@ -554,6 +555,8 @@ export function CommandPalette(p: CommandPaletteProps) {
     });
   });
   const [sel, setSel] = useState(0);
+  // A new search starts on the first row again, so Enter always opens the row that is highlighted.
+  useEffect(() => setSel(0), [p.query]);
   const controlled = p.query !== undefined;
   let idx = -1;
 
@@ -567,6 +570,13 @@ export function CommandPalette(p: CommandPaletteProps) {
         <Icon name="search" size={18} />
         <input
           autoFocus
+          onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {
+            // Enter opens the highlighted row. The row shows an Enter keycap, so this must work.
+            if (e.key === "Enter" && !e.nativeEvent.isComposing && e.nativeEvent.keyCode !== 229 && flat[sel] && p.onSelect) {
+              e.preventDefault();
+              p.onSelect(flat[sel]);
+            }
+          }}
           placeholder={p.placeholder || "Search, or press " + shortcut("V", p.platform) + " to paste"}
           {...(controlled
             ? {
@@ -631,7 +641,7 @@ export function QuickLook(p: QuickLookProps) {
   else body = <FileIcon ext={p.ext as string} size="lg" />;
 
   return (
-    <div className={cx("ct-sheet", p.animate && "ct-enter")} role="dialog" aria-label={"Preview " + (p.name || "")}>
+    <div className={cx("ct-sheet", p.animate && "ct-enter")} role="dialog" aria-label={"Preview " + (p.name || "")} tabIndex={-1}>
       <div className="ct-sheet-head">
         <div className="ct-sheet-title">
           <div className="ct-name" style={{ fontSize: 15 }}>
@@ -649,7 +659,11 @@ export function QuickLook(p: QuickLookProps) {
         </Button>
         <IconButton icon="close" label="Close preview" size="sm" onClick={p.onClose} />
       </div>
-      <div className="ct-sheet-body">{body}</div>
+      <div className={cx("ct-sheet-body", kind === "text" && "ct-sheet-body-text")} tabIndex={kind === "text" ? 0 : undefined}
+        role={kind === "text" ? "region" : undefined}
+        aria-label={kind === "text" ? "Text preview" : undefined}>
+        {body}
+      </div>
       <div className="ct-sheet-foot">
         <span>Decrypted on this device only</span>
         <span>Space or Esc to close</span>

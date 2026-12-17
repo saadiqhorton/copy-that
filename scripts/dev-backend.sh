@@ -27,7 +27,11 @@ fi
 SECRET="$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$NAME" | sed -n 's/^INSTANCE_SECRET=//p')"
 
 echo "dev-backend: waiting for the backend"
-until curl -sf http://127.0.0.1:3210/version >/dev/null; do sleep 1; done
+for _ in $(seq 1 120); do
+  curl -sf --max-time 2 http://127.0.0.1:3210/version >/dev/null && break
+  sleep 1
+done
+curl -sf --max-time 2 http://127.0.0.1:3210/version >/dev/null || { echo "dev-backend: backend did not become ready" >&2; exit 1; }
 
 # 2. Admin key for the Convex CLI, in .env.local (gitignored). Quoted because it contains "|".
 KEY="$(docker exec "$NAME" ./generate_key copy-that "$SECRET" | tail -n 1)"

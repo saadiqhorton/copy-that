@@ -5,13 +5,21 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
+    "predev": "node scripts/ensure-deps.mjs",
     "dev": "vite",
+    "prebuild": "node scripts/ensure-deps.mjs",
     "build": "tsc -b && vite build",
+    "pretypecheck": "node scripts/ensure-deps.mjs",
     "typecheck": "tsc -b",
+    "pretest": "node scripts/ensure-deps.mjs",
     "test": "vitest run",
     "convex:deploy": "convex deploy",
+    "pree2e": "node scripts/ensure-deps.mjs",
     "e2e": "node e2e/flow.cjs",
-    "check:docs": "node scripts/check-docs.mjs"
+    "check:docs": "node scripts/check-docs.mjs",
+    "check:e2e-touched": "node scripts/check-e2e-touched.mjs",
+    "verify": "npm run check:docs && npm run check:e2e-touched && npm run typecheck && npm test && npm run build",
+    "verify:ui": "npm run verify && bash scripts/verify-ui.sh"
   },
   "dependencies": {
     "@convex-dev/better-auth": "^0.13.1",
