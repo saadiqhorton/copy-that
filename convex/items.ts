@@ -91,9 +91,10 @@ export const create = mutation({
       if (args.blob) await ctx.storage.delete(args.blob);
       if (args.thumb) await ctx.storage.delete(args.thumb);
     };
-    const fail = async (msg: string): Promise<never> => {
+    // Returns rather than throws: a throw would roll back the cleanup and strand the upload.
+    const fail = async (msg: string) => {
       await cleanup();
-      throw new ConvexError(msg);
+      return { error: msg } as const;
     };
 
     const isText = args.kind === "text" || args.kind === "secret";
@@ -104,11 +105,11 @@ export const create = mutation({
     const sizeOf = async (id?: Id<"_storage">) => {
       if (!id) return 0;
       const f = await ctx.db.system.get(id);
-      if (!f) return fail("Upload not found. Please try again.");
-      return f.size;
+      return f ? f.size : null;
     };
     const blobSize = await sizeOf(args.blob);
     const thumbSize = await sizeOf(args.thumb);
+    if (blobSize === null || thumbSize === null) return fail("Upload not found. Please try again.");
     if (maxFileBytes > 0 && blobSize > maxFileBytes)
       return fail(`Files can be up to ${mb(maxFileBytes)} MB here.`);
 
@@ -117,7 +118,7 @@ export const create = mutation({
       return fail("Your clipboard is full. Delete something or wait for items to expire.");
 
     const now = Date.now();
-    return await ctx.db.insert("items", {
+    const id = await ctx.db.insert("items", {
       userId,
       kind: args.kind,
       meta: args.meta,
@@ -128,6 +129,7 @@ export const create = mutation({
       createdAt: now,
       expiresAt: now + itemTtlMs,
     });
+    return { id };
   },
 });
 

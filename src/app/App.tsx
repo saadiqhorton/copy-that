@@ -19,27 +19,44 @@ export function App() {
   const me = useQuery(api.auth.me, isAuthenticated ? {} : "skip");
   const vault = useQuery(api.vault.get, isAuthenticated ? {} : "skip");
   const [key, setKey] = useState<CryptoKey | null>(null);
+  // The vault (by its wrappedKey) that `key` opens. A passphrase reset on another device
+  // replaces the vault, and this device must not keep writing with the old key.
+  const [keyVault, setKeyVault] = useState<string | null>(null);
   const [trusted, setTrusted] = useState(false);
   const [checkedTrusted, setCheckedTrusted] = useState<string | null>(null);
 
   // A device the person trusts opens unlocked.
   useEffect(() => {
-    if (!me || checkedTrusted === me.id) return;
-    loadTrustedKey(me.id).then((k) => {
-      if (k) { setKey(k); setTrusted(true); }
+    if (!me || vault === undefined || checkedTrusted === me.id) return;
+    loadTrustedKey(me.id).then(async (t) => {
+      if (t && vault && t.vault === vault.wrappedKey) {
+        setKey(t.key); setKeyVault(t.vault); setTrusted(true);
+      } else if (t) {
+        await clearTrustedKey(me.id);
+      }
       setCheckedTrusted(me.id);
     });
-  }, [me, checkedTrusted]);
+  }, [me, vault, checkedTrusted]);
+
+  // The vault changed under us (reset elsewhere): forget the old key and ask again.
+  useEffect(() => {
+    if (!me || !key || vault === undefined || !keyVault) return;
+    if (vault === null || vault.wrappedKey !== keyVault) {
+      setKey(null); setKeyVault(null); setTrusted(false);
+      void clearTrustedKey(me.id);
+    }
+  }, [me, key, keyVault, vault]);
 
   // Signing out forgets the key.
   useEffect(() => {
-    if (!isLoading && !isAuthenticated) { setKey(null); setTrusted(false); setCheckedTrusted(null); }
+    if (!isLoading && !isAuthenticated) { setKey(null); setKeyVault(null); setTrusted(false); setCheckedTrusted(null); }
   }, [isLoading, isAuthenticated]);
 
   const lock = useCallback(async () => {
     if (me) await clearTrustedKey(me.id);
     setTrusted(false);
     setKey(null);
+    setKeyVault(null);
   }, [me]);
 
   useIdleLock(!!key && !trusted, lock);
@@ -48,13 +65,13 @@ export function App() {
     return <Splash />;
   }
   if (!isAuthenticated || !me) return <SignIn />;
-  if (vault === null) return <CreatePassphrase onCreated={setKey} />;
+  if (vault === null) return <CreatePassphrase onCreated={(k, v) => { setKey(k); setKeyVault(v); }} />;
   if (!key && vault) {
     return (
       <Unlock
         me={me}
         vault={vault}
-        onUnlocked={(k, keep) => { setKey(k); setTrusted(keep); }}
+        onUnlocked={(k, keep, v) => { setKey(k); setKeyVault(v); setTrusted(keep); }}
       />
     );
   }

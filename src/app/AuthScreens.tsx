@@ -101,7 +101,7 @@ export function SignIn() {
   );
 }
 
-export function CreatePassphrase({ onCreated }: { onCreated: (key: CryptoKey) => void }) {
+export function CreatePassphrase({ onCreated }: { onCreated: (key: CryptoKey, vault: string) => void }) {
   const create = useMutation(api.vault.create);
   const [pass, setPass] = useState("");
   const [again, setAgain] = useState("");
@@ -117,7 +117,7 @@ export function CreatePassphrase({ onCreated }: { onCreated: (key: CryptoKey) =>
     try {
       const { record, key } = await createVault(pass);
       await create(record);
-      onCreated(key);
+      onCreated(key, record.wrappedKey);
     } catch (err) {
       setError(errorMessage(err));
       setBusy(false);
@@ -152,7 +152,7 @@ export function CreatePassphrase({ onCreated }: { onCreated: (key: CryptoKey) =>
 
 type Me = { id: string; email: string; name: string; image: string | null };
 
-export function Unlock({ me, vault, onUnlocked }: { me: Me; vault: VaultRecord; onUnlocked: (key: CryptoKey, keep: boolean) => void }) {
+export function Unlock({ me, vault, onUnlocked }: { me: Me; vault: VaultRecord; onUnlocked: (key: CryptoKey, keep: boolean, vault: string) => void }) {
   const reset = useMutation(api.vault.reset);
   const [pass, setPass] = useState("");
   const [keep, setKeep] = useState(false);
@@ -167,15 +167,15 @@ export function Unlock({ me, vault, onUnlocked }: { me: Me; vault: VaultRecord; 
     setError(undefined);
     try {
       const key = await unlockVault(pass, vault);
-      if (keep) await saveTrustedKey(me.id, key);
-      onUnlocked(key, keep);
+      if (keep) await saveTrustedKey(me.id, key, vault.wrappedKey);
+      onUnlocked(key, keep, vault.wrappedKey);
     } catch (err) {
       setError(err instanceof WrongPassphraseError ? "That passphrase didn't unlock your clipboard." : errorMessage(err));
       setBusy(false);
     }
   };
 
-  if (resetting) return <ResetPassphrase onCancel={() => setResetting(false)} onDone={(k) => onUnlocked(k, false)} reset={reset} />;
+  if (resetting) return <ResetPassphrase onCancel={() => setResetting(false)} onDone={(k, v) => onUnlocked(k, false, v)} reset={reset} />;
 
   return (
     <Card>
@@ -211,7 +211,7 @@ export function Unlock({ me, vault, onUnlocked }: { me: Me; vault: VaultRecord; 
 
 function ResetPassphrase({ onCancel, onDone, reset }: {
   onCancel: () => void;
-  onDone: (key: CryptoKey) => void;
+  onDone: (key: CryptoKey, vault: string) => void;
   reset: (args: VaultRecord) => Promise<unknown>;
 }) {
   const [pass, setPass] = useState("");
@@ -224,7 +224,7 @@ function ResetPassphrase({ onCancel, onDone, reset }: {
     try {
       const { record, key } = await createVault(pass);
       await reset(record);
-      onDone(key);
+      onDone(key, record.wrappedKey);
     } catch (err) {
       setError(errorMessage(err));
       setBusy(false);

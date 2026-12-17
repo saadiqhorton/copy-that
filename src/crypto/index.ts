@@ -240,11 +240,14 @@ async function withStore<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) =>
   });
 }
 
-export async function saveTrustedKey(userId: string, key: CryptoKey): Promise<void> {
-  await withStore("readwrite", (s) => s.put(key, userId));
+/** A kept key is stored with the vault it opens (its wrappedKey), so a reset elsewhere voids it. */
+export async function saveTrustedKey(userId: string, key: CryptoKey, vault: string): Promise<void> {
+  await withStore("readwrite", (s) => s.put({ key, vault }, userId));
 }
-export async function loadTrustedKey(userId: string): Promise<CryptoKey | null> {
-  return (await withStore<CryptoKey>("readonly", (s) => s.get(userId))) ?? null;
+export async function loadTrustedKey(userId: string): Promise<{ key: CryptoKey; vault: string } | null> {
+  const v = await withStore<unknown>("readonly", (s) => s.get(userId));
+  if (v && typeof v === "object" && "key" in v && "vault" in v) return v as { key: CryptoKey; vault: string };
+  return null;
 }
 export async function clearTrustedKey(userId: string): Promise<void> {
   await withStore("readwrite", (s) => s.delete(userId));

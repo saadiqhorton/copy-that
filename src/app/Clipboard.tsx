@@ -26,7 +26,12 @@ export function Clipboard({ cryptoKey: key, theme, onToggleTheme, onLock }: {
   const usage = useQuery(api.items.usage);
   const items = useDecryptedItems(key, raw);
   const genUrl = useMutation(api.items.generateUploadUrl);
-  const create = useMutation(api.items.create);
+  const createItem = useMutation(api.items.create);
+  const create = async (args: Parameters<typeof createItem>[0]) => {
+    const res = await createItem(args);
+    if ("error" in res) throw new Error(res.error);
+    return res.id;
+  };
   const remove = useMutation(api.items.remove);
   const now = useNow();
 
