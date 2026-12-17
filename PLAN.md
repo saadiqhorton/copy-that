@@ -32,7 +32,7 @@ One codebase, two deployments. Limits and sign-up rules are configuration, not c
 | Packaging | Docker Compose: web app and the open-source Convex backend, no outside accounts | Vercel + Convex Cloud |
 | Machines | Any: multi-arch images (amd64 and arm64), so a PC, NAS, VPS, Raspberry Pi or Mac | n/a |
 | Who uses it | Just the owner: the first account becomes the owner and sign-up closes | Anyone can sign up |
-| Login | Email + password (and passkeys) out of the box; Google switches on if you add OAuth keys | Google |
+| Login | Email + password out of the box; Google switches on if you add OAuth keys | Google |
 | HTTPS | Bring your own: a Cloudflare Tunnel (recommended) or any reverse proxy. An optional Caddy add-on gets a certificate for people with open ports | Vercel |
 | Max file size | Unlimited by default | 50 MB |
 | Storage per user | Unlimited by default (local disk volume) | 500 MB live at once (≈ per day, since items expire after 24 h) |
@@ -79,9 +79,9 @@ be confirmed before launch.)
 Google sign-in can't double as an encryption key (Google never gives the app a secret only the
 user knows). So there are two steps:
 
-1. **Sign in, once per device.** Google on the hosted version; email + password or a passkey
+1. **Sign in, once per device.** Google on the hosted version; email + password
    (or Google, if configured) when self-hosted. Proves who you are and, on hosted, cuts down spam
-   accounts. The Convex Auth session is long-lived and refreshes itself, so you don't see Google
+   accounts. The Better Auth session is long-lived and refreshes itself, so you don't see Google
    again on that device unless you sign out.
 2. **Unlock with your clipboard passphrase.** Set once, on first use. After that it is the only
    thing you type: every return visit opens on a "Welcome back" screen with your linked account,
@@ -109,6 +109,10 @@ How it works:
   the master key. The server stores only the salt and the encrypted master key.
 - Each item is encrypted in the browser with the master key (fresh random IV per item/chunk)
   before upload. Text, file names and MIME types are encrypted too.
+- Files use the CTB2 format: a header with a per-file random ID, then chunks. Each chunk
+  authenticates the header, its index and a last-chunk flag, so chunks can't be reordered,
+  dropped or swapped between files. The encrypted item meta also binds the file, thumbnail and
+  text IDs (`fid`, `thid`, `tid`) to the item.
 - **Forgot the passphrase?** Reset it: a new master key is made and existing items become
   unreadable and are deleted. You lose at most 24 hours of items.
 
@@ -117,7 +121,7 @@ size. Nothing else.
 
 ## Data model (Convex)
 
-- `users` — from Convex Auth (Google profile).
+- `users` — from Better Auth.
 - `vaults` — one per user: `userId`, `kdfSalt`, `kdfParams`, `wrappedMasterKey`, `createdAt`.
 - `items` — `userId`, `kind` (`text` | `file`), `encryptedMeta` (name, MIME type, text preview),
   `encryptedText?` (small text items stored inline), `storageId?` (encrypted file blob),
@@ -196,18 +200,18 @@ self-hosters get.
 3. **Text items.** Paste text, encrypted list, real-time sync, copy back.
 4. **Files and images.** Upload, chunked encryption, image previews, download.
 5. **Expiry and limits.** Cron cleanup, configurable lifetime, quotas and rate limits as config.
-6. **Polish.** Empty states, errors, mobile layout, keyboard shortcuts, passkeys, optional Google.
+6. **Polish.** Empty states, errors, mobile layout, keyboard shortcuts, optional Google.
 7. **Self-host release.** Multi-arch images, `.env.example`, setup guide (domain, HTTPS, backups,
    updates), tested on amd64 and arm64.
 8. **Hosted.** Google-only sign-in, limits on, deploy to Vercel + Convex Cloud.
 
 ### Status
 
-- Milestones 1 to 7 are built and pass an end-to-end browser test (`e2e/flow.cjs`) against the
+- Milestones 1 to 7 are built and pass an end-to-end browser test (`npm run e2e`, 16 steps, `e2e/flow.cjs`) against the
   Docker stack: sign-up, passphrase, text, paste, uploads, live sync to a second device, search,
   Quick Look, download, delete, lock and unlock, sign-up closed, dark theme. A 120 MB file
   round-trips byte for byte. The database holds only ciphertext.
-- Not done yet: passkeys; rate limiting (hosted only); a test run on a real arm64 machine (the CI
+- Not built: passkeys (not planned for now); rate limiting (deferred to the hosted version); a test run on a real arm64 machine (the CI
   workflow builds arm64 images but they have only been run on amd64 so far).
 
 ## What's needed from you
