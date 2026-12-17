@@ -116,7 +116,7 @@ The goal is for pasting and copying to feel instant, even though everything is e
 
 **Locked: the "Hybrid" direction.** See [`design/DESIGN.md`](design/DESIGN.md) and the tokens in
 [`design/tokens.css`](design/tokens.css). Light theme by default, with the dark "Midnight" theme
-following the system setting. Items sit in a staggered grid, ⌘K opens a Midnight-style command
+following the system setting. Items sit in a staggered grid, ⌘K (Ctrl K on Windows, Linux and ChromeOS) opens a Midnight-style command
 palette, and there's a Quick Look-style preview.
 
 Clean, Apple-inspired design, using original artwork rather than Apple's own icons or assets.

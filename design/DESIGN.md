@@ -12,10 +12,13 @@ artifact: https://claude.ai/artifact/C6hFH3FqGnLs4GpQUvnarh
 
 1. **Content first.** Pasted items are the interface. Chrome stays quiet: hairline borders,
    one accent colour, no decorative gradients.
-2. **Feels like a Mac.** Finder-style file icons, a Quick Look-style preview, the system-like
+2. **Apple polish, every platform.** It runs in any modern browser on Mac, Windows, Linux,
+   ChromeOS, iOS and Android. The look borrows from the Mac: Finder-style file icons, a Quick Look-style preview, the system-like
    Inter typeface and spring-eased motion. All artwork is original, never Apple's.
-3. **Keyboard first, mouse friendly.** Everything is reachable with the keyboard (⌘K, ⌘V,
-   arrows, ↵, Space, Esc), and the shortcuts are shown where they apply.
+3. **Keyboard first, mouse friendly, any OS.** Everything is reachable with the keyboard, and the
+   shortcuts are shown where they apply. Shortcuts follow the device: ⌘K and ⌘V on Apple devices,
+   Ctrl K and Ctrl V on Windows, Linux and ChromeOS. Handlers accept either modifier
+   (`e.metaKey || e.ctrlKey`), and keycaps are hidden on touch screens.
 4. **Feels instant.** Items appear immediately, overlays open in 220 ms, and nothing blocks on
    the network.
 5. **Visibly private.** The "Encrypted" pill is always present, and previews say they were
@@ -69,18 +72,19 @@ Inter for everything, JetBrains Mono for code and text snippets. Both are free o
 Logo tile (30px, accent fill, clipboard icon), the app name, the **search trigger**, the
 **Encrypted pill** and the **theme toggle** (40px icon button). Wraps on small screens.
 
-### Search trigger and command palette (⌘K)
-- The trigger looks like an input (40px tall, radius 12, ⌘K keycap) but is a button that opens
-  the palette. ⌘K does the same from anywhere.
+### Search trigger and command palette (⌘K / Ctrl K)
+- The trigger looks like an input (40px tall, radius 12, ⌘K or Ctrl K keycap) but is a button
+  that opens the palette. The same shortcut does it from anywhere.
 - The **palette** drops in 96px from the top over a blurred scrim: 700px max width, radius 18,
   palette shadow.
-  - Top: a 62px input row (search icon, 18px placeholder "Search, or press ⌘V to paste",
+  - Top: a 62px input row (search icon, 18px placeholder "Search, or press ⌘V to paste" (Ctrl V off Apple),
     Esc keycap).
   - Body: rows grouped under "Last hour" and "Earlier today", 470px max height with a thin
     themed scrollbar.
   - Row: 40px thumbnail, title and meta, 10px radius. The selected row has the accent-soft
     fill, an inset accent ring and an action hint ("Copy image ↵").
-  - Footer: keyboard hints (↑↓ Move, ↵ Copy, Space Preview, ⌫ Delete) on the footer colour.
+  - Footer: keyboard hints (↑↓ Move, ↵ Copy, Space Preview, ⌫ Delete on Mac; Enter and Del
+    elsewhere) on the footer colour.
 - Choosing a row opens Quick Look and closes the palette.
 
 ### Filter (segmented control)
@@ -112,6 +116,8 @@ scaling from 0.96 and fading in.
 
 ### Keycap
 22px tall (at least 22px wide), 6px radius, 1px border, 12px text.
+Labels come from one helper, never hard-coded: ⌘K, ⌘V, ↵, ⌫ on Mac, iPhone and iPad; Ctrl K,
+Ctrl V, Enter, Del everywhere else.
 
 ### Encrypted pill
 28px tall and fully round, with a lock icon and "Encrypted" in 12/600 using the success
