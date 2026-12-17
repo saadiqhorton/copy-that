@@ -141,33 +141,14 @@ Copy That runs as two containers. Everything runs on one address. There are no o
 
 ## Development
 
-Use Node 22.
-
-Run a local Convex backend with the `ghcr.io/convex/convex-backend` image using `docker run`. See https://docs.convex.dev/self-hosting for the command.
-
-Put `CONVEX_SELF_HOSTED_URL` and `CONVEX_SELF_HOSTED_ADMIN_KEY` in `.env.local`. Then deploy the functions:
+Use Node 22 and Docker. Start the local backend, then the app:
 
 ```bash
-npx convex deploy
-```
-
-Start the dev server. Vite proxies `/api` to the backend:
-
-```bash
+npm ci && scripts/dev-backend.sh
 npm run dev
 ```
 
-Run the unit tests:
-
-```bash
-npm test
-```
-
-Run the end-to-end browser test (16 steps) against a fresh instance with no owner yet. It needs Playwright with Chromium:
-
-```bash
-BASE=http://localhost:8080 npm run e2e
-```
+Open http://localhost:5173. See [docs/development.md](docs/development.md) for the repo layout, tests, Docker builds, CI and troubleshooting.
 
 ## Status
 
