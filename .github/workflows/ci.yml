@@ -9,6 +9,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the e2e-touched check compares with origin/main
 
       - uses: actions/setup-node@v4
         with:
@@ -20,6 +22,9 @@ jobs:
 
       - name: Docs match the repo
         run: npm run check:docs
+
+      - name: UI changes come with a browser test
+        run: npm run check:e2e-touched
 
       - name: Typecheck
         run: npm run typecheck

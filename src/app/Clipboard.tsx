@@ -253,6 +253,7 @@ export function Clipboard({ cryptoKey: key, theme, onToggleTheme, onLock }: {
             onQueryChange={setQuery}
             onClose={() => setPaletteOpen(false)}
             emptyText={query ? "Nothing matches that." : "Your clipboard is empty."}
+            keys={[["Esc", "Close"]]}
             onSelect={(row) => { setPaletteOpen(false); setPreviewId(row.id ?? null); }}
             groups={paletteGroups(items ?? [], query, now, metaLine)}
           />

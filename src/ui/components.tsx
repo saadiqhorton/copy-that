@@ -1,5 +1,6 @@
 import {
   Fragment,
+  useEffect,
   useState,
   type ButtonHTMLAttributes,
   type ChangeEvent,
@@ -554,6 +555,8 @@ export function CommandPalette(p: CommandPaletteProps) {
     });
   });
   const [sel, setSel] = useState(0);
+  // A new search starts on the first row again, so Enter always opens the row that is highlighted.
+  useEffect(() => setSel(0), [p.query]);
   const controlled = p.query !== undefined;
   let idx = -1;
 
@@ -567,6 +570,13 @@ export function CommandPalette(p: CommandPaletteProps) {
         <Icon name="search" size={18} />
         <input
           autoFocus
+          onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {
+            // Enter opens the highlighted row. The row shows an Enter keycap, so this must work.
+            if (e.key === "Enter" && flat[sel] && p.onSelect) {
+              e.preventDefault();
+              p.onSelect(flat[sel]);
+            }
+          }}
           placeholder={p.placeholder || "Search, or press " + shortcut("V", p.platform) + " to paste"}
           {...(controlled
             ? {

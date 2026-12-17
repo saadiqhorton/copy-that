@@ -20,11 +20,22 @@ Needs Node 22, npm and Docker.
 - `npm run typecheck`: `tsc -b` over the whole project.
 - `npm test`: Vitest unit tests (in `src/crypto`).
 - `npm run build`: typecheck, then `vite build`.
-- `BASE=http://localhost:5173 npm run e2e`: the browser test (`e2e/flow.cjs`). It needs `npm run dev` running and a backend with no owner account yet, so reset dev data between runs (see docs/development.md, "Resetting dev data").
-
 - `npm run check:docs`: check that commands, paths and ports named in the docs match the repo.
+- `npm run check:e2e-touched`: fail when the branch changes the UI (`src/app`, `src/ui`, `src/lib`) but not `e2e/flow.cjs`.
+- `npm run verify`: all the static checks above, in one command.
+- `npm run verify:ui`: `verify`, then the browser test against the live app on a fresh backend. It starts Docker, Chromium, the backend and the dev server itself, and removes what it started (its backend is the container `copy-that-verify`, never `copy-that-dev`; it refuses to run while another container holds ports 3210 or 3211, or something serves port 5173). **This is the one command that says a change is done.**
+- `BASE=http://localhost:5173 npm run e2e`: only the browser test (`e2e/flow.cjs`), against an app you already started. CI uses this. Prefer `verify:ui`.
 
-Before finishing any change, run `npm run typecheck`, `npm test` and `npm run check:docs`. For UI or flow changes, also run the e2e test against a fresh backend. CI (`.github/workflows/ci.yml`) runs the docs check, typecheck, tests and build, and runs the e2e test against the Docker stack built from source. It does not check `convex/_generated`.
+`dev`, `build`, `typecheck`, `test` and `e2e` run `npm ci` first when `node_modules` is missing or out of date. A failing check right after a fresh clone is a real failure of that check, not a missing install.
+
+## Definition of done
+
+- Run `npm run verify:ui` and read its last lines. For any change under `src/`, `convex/`, `docker/` or `e2e/`, that is the only evidence that counts. For docs-only changes, `npm run verify` is enough.
+- "No Docker daemon" is not a blocker: `verify:ui` starts `dockerd` itself. If it still fails, report the exact error it printed, not a guess.
+- A failure is yours until you have shown it also fails on a clean checkout of the base branch. Do not call a failure "pre-existing" from memory.
+- UI text must not promise what the code does not do. A key hint, button label or message that names behavior needs a step in `e2e/flow.cjs` that does it in the live app. The test fails on any key hint no step presses.
+- Checking a fix in a static HTML page, a screenshot of a mock, or by reading the code is not checking it. Only `verify:ui` counts, and it covers the light and Midnight themes on desktop and phone for every screen in its matrix step. A new screen or dialog goes into that matrix.
+- When you report, say what you ran and quote its final line. List anything you did not run or could not check, by name (for example "keyboard shortcuts on macOS", "a 2 GB upload"). Do not write "done" while that list is not empty. Edge cases you thought of that the browser test does not cover are part of that list.
 
 ## Repo map
 
@@ -66,6 +77,12 @@ When a rule is broken and nothing catches it, add a check, then add the row here
 | --- | --- |
 | Commands, paths and ports in docs match the repo | `npm run check:docs` (CI) |
 | The real app works end to end in a browser, with no page or console errors | `npm run e2e`, which fails on any page error (CI, on the Docker stack) |
+| Dependencies are installed before any check runs, so a missing install never looks like a failing check | `scripts/ensure-deps.mjs`, run by the `pre` script of `dev`, `build`, `typecheck`, `test` and `e2e` |
+| The browser test can be run with one command, with no Docker daemon, backend or dev server set up by hand | `npm run verify:ui` (`scripts/verify-ui.sh` starts `dockerd`, Chromium, a fresh backend and Vite) |
+| A UI change comes with a browser test step | `npm run check:e2e-touched` (CI), unless a commit says `E2E-Exempt: <reason>` |
+| Every key hint the UI shows (`Esc`, `Space`, `Ctrl K`, ...) is pressed in the live app and does what it says | e2e steps "key hints on screen do what they say" and "every key hint on screen was pressed by a step above" |
+| Every screen works in light and Midnight, on desktop and phone: theme applied, no horizontal scroll, readable text | e2e step "every screen in light and Midnight, on desktop and phone" |
+| A change is reported done only with what was run and what was not | Review only (see "Definition of done") |
 | Crypto formats and bindings hold (CTB2, AAD, meta IDs) | `npm test` (CI) |
 | TypeScript strict, no type errors | `npm run typecheck` (CI) |
 | Docker images build | CI e2e job, `images.yml` |

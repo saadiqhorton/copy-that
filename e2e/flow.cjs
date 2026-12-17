@@ -1,6 +1,8 @@
 // End-to-end browser test. Needs a fresh instance (no owner yet).
-// Usage: BASE=http://localhost:8080 npm run e2e
-// Needs Chromium for Playwright once: npx playwright install chromium
+// Usage: npm run verify:ui   (starts everything this test needs, then runs it: the supported way)
+//        BASE=http://localhost:8080 npm run e2e   (CI: against an app that is already running)
+// This is the only place UI behavior is checked in the live app. A fix that was only looked at in
+// a static HTML page, or by reading the code, is not checked. Add a step here for every UI change.
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
@@ -8,13 +10,19 @@ const OUT = path.join(__dirname, 'out');
 fs.mkdirSync(OUT, { recursive: true });
 const BASE = process.env.BASE || 'http://localhost:5173';
 (async () => {
+  // Fail with the fix, not with a timeout, when nothing is serving the app.
+  try { await fetch(BASE); } catch {
+    console.error(`e2e: nothing is serving ${BASE}.\nRun: npm run verify:ui   (it starts Docker if needed, a fresh backend and the dev server, then runs this test).`);
+    process.exit(1);
+  }
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, permissions: ['clipboard-read', 'clipboard-write'] });
   const page = await ctx.newPage();
   const errs = [];
   page.on('pageerror', e => errs.push('pageerror: ' + e.message));
   page.on('console', m => { if (m.type() === 'error') errs.push('console: ' + m.text()); });
-  const step = async (name, fn) => { try { await fn(); console.log('ok  ', name); } catch (e) { console.log('FAIL', name, '-', e.message.split('\n')[0]); await page.screenshot({ path: path.join(OUT, 'fail.png') }); throw e; } };
+  let steps = 0;
+  const step = async (name, fn) => { try { await fn(); steps++; console.log('ok  ', name); } catch (e) { console.log('FAIL', name, '-', e.message.split('\n')[0]); await page.screenshot({ path: path.join(OUT, 'fail.png') }); throw e; } };
   const email = 'owner@example.com', password = 'correct-horse-1', pass = 'my clipboard passphrase';
 
   // New contexts get the same page/console error watch as the main page, so errors there fail the run too.
@@ -43,6 +51,18 @@ const BASE = process.env.BASE || 'http://localhost:5173';
     await p.getByRole('button', { name: 'New text' }).first().waitFor({ timeout: 30000 });
   };
   const sha256 = (b) => require('crypto').createHash('sha256').update(b).digest('hex');
+
+  // Key hints. Every key the screen names ("Ctrl K", "Space or Esc to close", ...) must be pressed in a
+  // step below and do what the text says. collectHints records what a screen shows; verified() records
+  // that a step exercised it; the last step fails on any hint that was shown but never exercised.
+  const KEYWORD = /\b(Esc|Escape|Space|Enter|Return|Tab|Del|Delete|Backspace|Ctrl|Cmd|Shift|Alt)\b|[\u2318\u21b5\u232b\u2191\u2193]/;
+  const HINT_SELECTORS = '.ct-key, .ct-palette-foot .ct-hint, .ct-sheet-foot > span, .app-hint';
+  const seenHints = new Set(), verifiedHints = new Set();
+  const hintsOf = (p, sel) => p.$$eval(sel, (els) => els.map((e) => [...e.childNodes].map((n) => n.textContent).join(' ').replace(/\s+/g, ' ').trim()));
+  const collectHints = async (p) => {
+    (await hintsOf(p, HINT_SELECTORS)).filter((t) => t && KEYWORD.test(t)).forEach((t) => seenHints.add(t));
+  };
+  const verified = (...texts) => texts.forEach((t) => verifiedHints.add(t));
 
   await step('sign-up screen shown for first visit', async () => {
     await page.goto(BASE);
@@ -178,6 +198,63 @@ const BASE = process.env.BASE || 'http://localhost:5173';
     await page.keyboard.press('Escape');
     await dlg.waitFor({ state: 'detached', timeout: 5000 });
   });
+  await step('key hints on screen do what they say', async () => {
+    const closed = async (what) => {
+      await page.waitForTimeout(250);
+      if (await page.getByRole('dialog').count()) throw new Error(what + ' did not close the dialog');
+    };
+    await page.getByText('pasted hello world').first().waitFor({ timeout: 10000 });
+    await collectHints(page);
+    // Ctrl K opens search, and again closes it. The header names it.
+    await page.keyboard.press('Control+k');
+    const palette = page.getByRole('dialog', { name: 'Search clipboard' });
+    await palette.waitFor({ timeout: 5000 });
+    await collectHints(page);
+    await page.keyboard.press('Control+k');
+    await closed('Ctrl K');
+    verified(...await hintsOf(page, '.ct-trigger .ct-key'));
+    // The search box and its footer name Esc.
+    await page.keyboard.press('Control+k');
+    await palette.waitFor({ timeout: 5000 });
+    const escHints = (await hintsOf(page, '.ct-palette-foot .ct-hint, .ct-palette-input .ct-key')).filter((t) => /^Esc\b/.test(t));
+    await page.keyboard.press('Escape');
+    await closed('Esc in search');
+    verified(...escHints);
+    // The highlighted row shows an Enter keycap. Enter must open it.
+    await page.keyboard.press('Control+k');
+    await palette.waitFor({ timeout: 5000 });
+    await page.getByPlaceholder(/Search/).fill('pasted hello');
+    await page.locator('.ct-prow-action .ct-key').first().waitFor({ timeout: 5000 });
+    await collectHints(page);
+    const enterHints = await hintsOf(page, '.ct-prow-action .ct-key');
+    await page.keyboard.press('Enter');
+    await page.getByRole('dialog', { name: /Preview/ }).waitFor({ timeout: 5000 });
+    verified(...enterHints);
+    await page.keyboard.press('Escape');
+    // The preview footer names the keys that close it ("Space or Esc to close"). Press each one.
+    const KEY = { Esc: 'Escape', Space: 'Space' };
+    await page.getByText('pasted hello world').first().click();
+    const dlg = page.getByRole('dialog', { name: /Preview/ });
+    await dlg.waitFor({ timeout: 5000 });
+    await collectHints(page);
+    const promise = (await dlg.locator('.ct-sheet-foot > span').allInnerTexts()).find((t) => / to close$/.test(t));
+    if (!promise) throw new Error('the preview no longer says how to close it; update this step with the new text');
+    const names = promise.replace(/ to close$/, '').split(/ or |, /);
+    for (const n of names) {
+      if (!KEY[n]) throw new Error('the preview says "' + n + '" closes it, and this test does not know that key. Add it to KEY in this step.');
+      await page.keyboard.press(KEY[n]);
+      await closed(n);
+      await page.getByText('pasted hello world').first().click();
+      await dlg.waitFor({ timeout: 5000 });
+    }
+    verified(promise);
+    await page.keyboard.press('Escape');
+    // Ctrl V pastes anywhere. The toolbar names it. Use the real key, not a synthetic event.
+    await page.evaluate(() => navigator.clipboard.writeText('pasted with the real key'));
+    await page.keyboard.press('Control+v');
+    await page.getByText('pasted with the real key').first().waitFor({ timeout: 10000 });
+    verified(...await hintsOf(page, '.app-hint'));
+  });
   await step('drag and drop a file onto the page', async () => {
     await page.evaluate(() => {
       const dt = new DataTransfer();
@@ -307,6 +384,78 @@ const BASE = process.env.BASE || 'http://localhost:5173';
     await noScroll('after adding');
     await c.close();
   });
+  await step('every screen in light and Midnight, on desktop and phone', async () => {
+    // The same screens in all four combinations. A new screen or dialog belongs in this list.
+    // Checks: the theme applied, no horizontal scroll, no text that is hard to read against its
+    // background, and a screenshot of each (e2e/out/matrix-*.png) to look at.
+    const devices = require('playwright').devices;
+    const VIEWPORTS = { desktop: { viewport: { width: 1280, height: 860 } }, phone: { ...devices['iPhone 13'] } };
+    const readability = () => {
+      const canvas = document.createElement('canvas'); canvas.width = canvas.height = 1;
+      const g = canvas.getContext('2d', { willReadFrequently: true });
+      const rgba = (css) => { g.clearRect(0, 0, 1, 1); g.fillStyle = '#000'; g.fillStyle = css; g.fillRect(0, 0, 1, 1); const d = g.getImageData(0, 0, 1, 1).data; return d; };
+      const lum = (d) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(d[0]) + 0.7152 * f(d[1]) + 0.0722 * f(d[2]); };
+      const bgOf = (el) => {
+        for (let e = el; e; e = e.parentElement) {
+          const css = getComputedStyle(e).backgroundColor;
+          if (css && css !== 'transparent') { g.clearRect(0, 0, 1, 1); g.fillStyle = css; g.fillRect(0, 0, 1, 1); const d = g.getImageData(0, 0, 1, 1).data; if (d[3] > 200) return d; }
+        }
+        return [255, 255, 255, 255];
+      };
+      const bad = [];
+      for (const el of document.body.querySelectorAll('*')) {
+        const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+        if (!own || el.closest('[disabled], script, style')) continue;
+        const cs = getComputedStyle(el);
+        if (cs.visibility === 'hidden' || cs.display === 'none' || !el.getClientRects().length) continue;
+        let op = 1; for (let e = el; e; e = e.parentElement) op *= Number(getComputedStyle(e).opacity);
+        if (op < 0.5) continue;
+        const fg = rgba(cs.color), bg = bgOf(el);
+        const a = lum(fg), b = lum(bg);
+        const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+        if (ratio < 3) bad.push(el.tagName.toLowerCase() + '.' + String(el.className).split(' ')[0] + ' "' + el.textContent.trim().slice(0, 24) + '" ' + ratio.toFixed(1) + ':1');
+      }
+      return [...new Set(bad)];
+    };
+    const problems = [];
+    for (const theme of ['light', 'dark']) for (const [vp, opts] of Object.entries(VIEWPORTS)) {
+      const { c, p } = await newPage({ ...opts, colorScheme: theme });
+      const at = async (screen) => {
+        await p.waitForTimeout(400); // let enter animations finish
+        const label = theme + ' ' + vp + ' ' + screen;
+        const m = await p.evaluate(() => ({ t: document.documentElement.dataset.theme, sw: document.documentElement.scrollWidth, iw: window.innerWidth }));
+        if (m.t !== theme) problems.push(label + ': theme is ' + m.t);
+        if (m.sw > m.iw) problems.push(label + ': horizontal scroll ' + m.sw + ' > ' + m.iw);
+        for (const b of await p.evaluate(readability)) problems.push(label + ': hard to read, ' + b);
+        await collectHints(p);
+        await p.screenshot({ path: path.join(OUT, 'matrix-' + theme + '-' + vp + '-' + screen.replace(/\W+/g, '-') + '.png') });
+      };
+      await p.goto(BASE);
+      await p.getByRole('heading', { name: 'Your clipboard, everywhere' }).waitFor({ timeout: 15000 });
+      await at('sign-in');
+      await p.getByLabel('Email').fill(email);
+      await p.getByLabel('Password').fill(password);
+      await p.getByRole('button', { name: 'Sign in', exact: true }).click();
+      await p.getByRole('heading', { name: 'Welcome back' }).waitFor({ timeout: 15000 });
+      await at('unlock');
+      await unlockUI(p);
+      await p.getByText('pasted hello world').first().waitFor({ timeout: 15000 });
+      await at('clipboard');
+      await p.getByRole('button', { name: 'New text' }).first().click();
+      await p.getByPlaceholder('Type or paste text').fill('matrix check');
+      await at('composer');
+      await p.keyboard.press('Escape');
+      await p.getByText('pasted hello world').first().click();
+      await p.getByRole('dialog', { name: /Preview/ }).waitFor({ timeout: 5000 });
+      await at('preview');
+      await p.keyboard.press('Escape');
+      await p.locator('.ct-trigger').click();
+      await p.getByRole('dialog', { name: 'Search clipboard' }).waitFor({ timeout: 5000 });
+      await at('search');
+      await c.close();
+    }
+    if (problems.length) throw new Error(problems.length + ' problem(s): ' + problems.join(' | '));
+  });
   await step('idle lock after 30 minutes', async () => {
     const { c, p } = await newPage({ viewport: { width: 1280, height: 860 } });
     await p.clock.install();
@@ -335,6 +484,13 @@ const BASE = process.env.BASE || 'http://localhost:5173';
     await page.getByRole('button', { name: 'New text' }).first().waitFor({ timeout: 15000 });
     await ctxB.close();
   });
+  await step('every key hint on screen was pressed by a step above', async () => {
+    const missing = [...seenHints].filter((t) => !verifiedHints.has(t));
+    if (missing.length) {
+      throw new Error('the UI shows key hints that no step presses: ' + missing.map((t) => '"' + t + '"').join(', ') +
+        '. Either remove the hint from the UI, or make the key really do it and press it in "key hints on screen do what they say".');
+    }
+  });
   await browser.close();
   // A page or console error fails the run even when every step passed: a blocked font, a CSP
   // violation or a crypto error in the browser is a real bug.
@@ -343,4 +499,5 @@ const BASE = process.env.BASE || 'http://localhost:5173';
     process.exit(1);
   }
   console.log('no page errors');
+  console.log(`e2e: ${steps} steps passed against ${BASE}`);
 })().catch(() => process.exit(1));

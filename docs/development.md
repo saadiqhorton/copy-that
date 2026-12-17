@@ -223,13 +223,35 @@ Type check of the whole project:
 npm run typecheck
 ```
 
-End-to-end test. It drives a real browser through 25 steps: sign-up, passphrase, adding, pasting, uploading and dropping items, secret text, the text preview (starts at the top, scrolls, closes with Space), a multi-chunk file, a second device, search, download, delete, copy back, lock and unlock, Keep unlocked, the Switch link, closed sign-up, the Midnight theme, the phone layout, the idle lock, and passphrase reset. Any page or console error fails the run. It needs `npm run dev` running and a backend with no owner account yet:
+Everything in one command (docs check, e2e-touched check, typecheck, unit tests, build):
+
+```bash
+npm run verify
+```
+
+The same, then the end-to-end browser test against the live app:
+
+```bash
+npm run verify:ui
+```
+
+`verify:ui` needs nothing set up by hand. `scripts/verify-ui.sh` starts the Docker daemon if it is not running (`dockerd`, log in `/tmp/copy-that-dockerd.log`, left running afterwards), installs Chromium, makes a fresh backend in its own container `copy-that-verify` (your `copy-that-dev` data is not touched), starts the Vite dev server, runs the test, and removes the container, volume and dev server. It stops with a message instead of running when another container holds ports 3210 or 3211, or something already serves port 5173. It takes about 90 seconds after the images are pulled.
+
+`dev`, `build`, `typecheck`, `test` and `e2e` run `scripts/ensure-deps.mjs` first, which runs `npm ci` when `node_modules` is missing or does not match `package-lock.json`. So a failure after a fresh clone is a real failure.
+
+The browser test (`e2e/flow.cjs`) drives a real browser through 28 steps: sign-up, passphrase, adding, pasting, uploading and dropping items, secret text, the text preview (starts at the top, scrolls, closes with Space), key hints, a multi-chunk file, a second device, search, download, delete, copy back, lock and unlock, Keep unlocked, the Switch link, closed sign-up, the Midnight theme, the phone layout, every screen in light and Midnight on desktop and phone, the idle lock, and passphrase reset. Any page or console error fails the run. Three steps guard against UI that says one thing and does another:
+
+- "key hints on screen do what they say" presses `Ctrl K`, `Esc`, `Space` and `Ctrl V` in the live app, and reads the preview footer ("Space or Esc to close") to press each key it names. The last step fails on any key hint the screens showed that no step pressed. To add a hint, make the key work and press it in that step.
+- "every screen in light and Midnight, on desktop and phone" visits sign-in, unlock, clipboard, composer, preview and search in all four combinations. It fails on a wrong theme, horizontal scroll, or text with a contrast ratio under 3:1, and saves `e2e/out/matrix-*.png`. Add new screens and dialogs to it.
+- `npm run check:e2e-touched` (also in CI) fails a branch that changes `src/app`, `src/ui` or `src/lib` without changing `e2e/flow.cjs`. For a change the browser cannot see, put `E2E-Exempt: <reason>` in a commit message.
+
+To run only the browser test against an app that is already running (CI does this against the Docker stack), it needs a backend with no owner account yet:
 
 ```bash
 BASE=http://localhost:5173 npm run e2e
 ```
 
-On a fresh backend all 24 steps pass. A second run fails at the first step, because the owner now exists. Reset the data between runs. A failure saves `e2e/out/fail.png`.
+A second run fails at the first step, because the owner now exists. Reset the data between runs (`verify:ui` does this for you). A failure saves `e2e/out/fail.png`.
 
 ## Resetting dev data
 
@@ -271,7 +293,7 @@ Both images build, and the full stack built from them passes the e2e test (`BASE
 
 ## CI and image publishing
 
-`.github/workflows/ci.yml` runs on every push and pull request. The `check` job runs `npm ci`, `npm run check:docs`, `npm run typecheck`, `npm test` and `vite build` on Node 22. The `e2e` job builds the Docker stack from source, waits for the server to be healthy, and runs `npm run e2e` against it; on failure it uploads `e2e/out/` and the compose logs. The e2e test fails on any page or console error, even when every step passes. CI does not check that `convex/_generated` is up to date. Do that yourself.
+`.github/workflows/ci.yml` runs on every push and pull request. The `check` job runs `npm ci`, `npm run check:docs`, `npm run check:e2e-touched`, `npm run typecheck`, `npm test` and `vite build` on Node 22. The `e2e` job builds the Docker stack from source, waits for the server to be healthy, and runs `npm run e2e` against it; on failure it uploads `e2e/out/` and the compose logs. The e2e test fails on any page or console error, even when every step passes. CI does not check that `convex/_generated` is up to date. Do that yourself.
 
 `.github/workflows/images.yml` runs on pushes to `main`, on tags that start with `v`, and by hand. It builds the server and web images for amd64 and arm64 and pushes them to `ghcr.io/<owner>/copy-that-server` and `ghcr.io/<owner>/copy-that-web`. Tags are `latest` (from `main` only), the version and major.minor (from `v*` tags), and the commit SHA.
 
@@ -289,7 +311,7 @@ The admin key is rejected. It must be made with the same instance secret the con
 
 Port 3210, 3211 or 5173 is in use. Stop what holds the port. `npm run dev` refuses to start rather than move to another port, because the backend origins are set to 5173.
 
-`Cannot connect to the Docker daemon`. Start Docker. On a headless Linux machine: `nohup dockerd >/tmp/dockerd.log 2>&1 &`.
+`Cannot connect to the Docker daemon`. `npm run verify:ui` starts it for you. To start it by hand on a headless Linux machine: `nohup dockerd >/tmp/dockerd.log 2>&1 &`.
 
 e2e fails at "sign-up screen shown for first visit". The backend already has an owner. Reset the dev data.
 
