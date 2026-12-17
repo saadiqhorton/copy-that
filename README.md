@@ -122,15 +122,59 @@ These are the variables in `.env`. Set them before you start, or change them and
 docker compose pull && docker compose up -d
 ```
 
-Prebuilt `amd64` and `arm64` images are published to `ghcr.io/saadiqhorton/copy-that-server` and `ghcr.io/saadiqhorton/copy-that-web` on every push to `main`.
+Prebuilt `amd64` and `arm64` images are published to `ghcr.io/saadiqhorton/copy-that-server` and `ghcr.io/saadiqhorton/copy-that-web`. `latest` follows `main`. Each release also has a version tag, such as `0.1.0` and `0.1`. To stay on a release, add it to `.env`, then pull and start again:
 
-## Backup
+```bash
+COPY_THAT_VERSION=0.1.0
+```
 
-Your data is in the `data` Docker volume. Items expire anyway, but the volume also holds your account, keys and settings. Back it up if you want to keep your account:
+See [CHANGELOG.md](CHANGELOG.md) for what changed in each release.
+
+## Backup and restore
+
+Your data is in the `data` Docker volume. Items expire anyway, but the volume also holds your account, keys and settings. Back it up if you want to keep your account.
+
+Run these from the folder with `docker-compose.yml`.
+
+### Back up
+
+Stop the stack so the backup is consistent, save the volume to `copy-that-data.tgz`, then start again:
+
+```bash
+docker compose stop
+```
 
 ```bash
 docker run --rm -v copy-that_data:/data -v "$PWD":/backup alpine tar czf /backup/copy-that-data.tgz -C /data .
 ```
+
+```bash
+docker compose start
+```
+
+### Restore
+
+This replaces everything in the volume with the backup. On a new machine, copy your `.env` there first and keep the same `PUBLIC_URL`. The backup holds the sign-in keys, so you sign in with the same account and unlock with the same passphrase.
+
+Create the containers and the volume without starting them:
+
+```bash
+docker compose stop && docker compose create
+```
+
+Empty the volume and unpack the backup into it:
+
+```bash
+docker run --rm -v copy-that_data:/data -v "$PWD":/backup alpine sh -c 'rm -rf /data/* /data/.[!.]* /data/..?* ; tar xzf /backup/copy-that-data.tgz -C /data'
+```
+
+Start the stack:
+
+```bash
+docker compose up -d
+```
+
+Items older than `ITEM_TTL_HOURS` are still deleted, so a restore from an old backup brings back your account but not expired items.
 
 ## How it is built
 
@@ -154,6 +198,6 @@ Open http://localhost:5173. See [docs/development.md](docs/development.md) for t
 
 The self-hosted version comes first. A free hosted version is planned. Rate limiting will arrive with it.
 
-This repo has no LICENSE file yet, so all rights are reserved until the owner adds one.
+Copy That is released under the [MIT License](LICENSE).
 
 See [PLAN.md](PLAN.md) and [design/DESIGN.md](design/DESIGN.md).

@@ -4,6 +4,8 @@ All notable changes to Copy That are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-17
+
 ### Added
 
 - A self-hosted personal clipboard. Paste text, images or any file on one device and get it on any other device, live.
@@ -20,7 +22,8 @@ All notable changes to Copy That are listed here. The format follows [Keep a Cha
 - A Docker Compose setup with a server and a web container, plus an optional built-in HTTPS add-on.
 - Prebuilt images for amd64 and arm64 on GitHub Container Registry.
 - An hourly cleanup that deletes uploads that were never saved as an item.
-- A self-hosting guide in the README.
+- A self-hosting guide in the README, with backup and restore steps.
+- The MIT License.
 
 ### Fixed
 
@@ -31,3 +34,6 @@ All notable changes to Copy That are listed here. The format follows [Keep a Cha
 
 - Each encrypted file chunk is bound to its file. Chunks from another file cannot be swapped in.
 - Files, thumbnails and text are bound to their item. Stored data cannot be moved between items without detection.
+
+[Unreleased]: https://github.com/saadiqhorton/copy-that/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/saadiqhorton/copy-that/releases/tag/v0.1.0
