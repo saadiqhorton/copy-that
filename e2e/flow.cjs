@@ -145,6 +145,12 @@ const BASE = process.env.BASE || 'http://localhost:5173';
     await page.getByRole('button', { name: 'New text' }).first().waitFor({ timeout: 15000 });
     await ctxB.close();
   });
-  console.log(errs.length ? 'ERRORS:\n' + [...new Set(errs)].join('\n') : 'no page errors');
   await browser.close();
+  // A page or console error fails the run even when every step passed: a blocked font, a CSP
+  // violation or a crypto error in the browser is a real bug.
+  if (errs.length) {
+    console.log('FAIL page errors:\n' + [...new Set(errs)].join('\n'));
+    process.exit(1);
+  }
+  console.log('no page errors');
 })().catch(() => process.exit(1));
