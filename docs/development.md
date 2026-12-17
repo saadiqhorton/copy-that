@@ -287,7 +287,7 @@ Deploy fails with `Invalid provider domain URL "": empty host`. The backend cont
 
 The admin key is rejected. It must be made with the same instance secret the container was started with. The script reads that secret from the container. If you started the container yourself, make the key from your own secret, or reset and use the script.
 
-Port 3210, 3211 or 5173 is in use. Stop what holds the port. Free 5173 rather than moving Vite, because the backend origins are set to 5173.
+Port 3210, 3211 or 5173 is in use. Stop what holds the port. `npm run dev` refuses to start rather than move to another port, because the backend origins are set to 5173.
 
 `Cannot connect to the Docker daemon`. Start Docker. On a headless Linux machine: `nohup dockerd >/tmp/dockerd.log 2>&1 &`.
 
