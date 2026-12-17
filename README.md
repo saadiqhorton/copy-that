@@ -2,9 +2,9 @@
 
 Copy That is a self-hostable, end-to-end encrypted personal clipboard. Paste text, images or any file on one device and get it on any other device, live.
 
-Items are encrypted in the browser before upload. The key comes from your passphrase using Argon2id, and the cipher is AES-256-GCM. The server only stores ciphertext. It cannot see your content, and it cannot see file names.
+Items are encrypted in the browser before upload. The key comes from your passphrase using Argon2id, and the cipher is AES-256-GCM. The server only stores ciphertext. It cannot see your content, and it cannot see file names. Files are encrypted in chunks that are tied to their file, so they can't be reordered or swapped.
 
-Items delete themselves after 24 hours. You can change this with `ITEM_TTL_HOURS`.
+Items delete themselves after 24 hours. You can change this with `ITEM_TTL_HOURS`. Uploads that never become an item are cleaned up after an hour.
 
 ## Features
 
@@ -122,6 +122,8 @@ These are the variables in `.env`. Set them before you start, or change them and
 docker compose pull && docker compose up -d
 ```
 
+Prebuilt `amd64` and `arm64` images are published to `ghcr.io/saadiqhorton/copy-that-server` and `ghcr.io/saadiqhorton/copy-that-web` on every push to `main`.
+
 ## Backup
 
 Your data is in the `data` Docker volume. Items expire anyway, but the volume also holds your account, keys and settings. Back it up if you want to keep your account:
@@ -155,14 +157,22 @@ Start the dev server. Vite proxies `/api` to the backend:
 npm run dev
 ```
 
-Run the tests:
+Run the unit tests:
 
 ```bash
 npm test
 ```
 
+Run the end-to-end browser test (16 steps) against a fresh instance with no owner yet. It needs Playwright with Chromium:
+
+```bash
+BASE=http://localhost:8080 npm run e2e
+```
+
 ## Status
 
-The self-hosted version comes first. A free hosted version is planned.
+The self-hosted version comes first. A free hosted version is planned. Rate limiting will arrive with it.
+
+This repo has no LICENSE file yet, so all rights are reserved until the owner adds one.
 
 See [PLAN.md](PLAN.md) and [design/DESIGN.md](design/DESIGN.md).
