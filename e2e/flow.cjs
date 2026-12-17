@@ -1,6 +1,6 @@
 // End-to-end browser test. Needs a fresh instance (no owner yet).
 // Usage: BASE=http://localhost:8080 npm run e2e
-// Needs Playwright with Chromium: npm i -D playwright && npx playwright install chromium
+// Needs Chromium for Playwright once: npx playwright install chromium
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');

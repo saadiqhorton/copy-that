@@ -1,0 +1,86 @@
+# AGENTS.md
+
+Instructions for AI coding agents working in this repo. Humans: see [README.md](README.md) and [docs/development.md](docs/development.md).
+
+## Project
+
+Copy That is a self-hostable, end-to-end encrypted personal clipboard. A Vite + React + TypeScript single-page app (`src/`) talks to a Convex backend (`convex/`). Sign-in uses Better Auth through `@convex-dev/better-auth`. Everything is encrypted in the browser, so the server stores only ciphertext.
+
+The browser uses one origin. Everything under `/api` goes to Convex: `/api/auth/*` to port 3211 (HTTP actions, where Better Auth runs), any other `/api/*` to port 3210 (sync API). Vite does this routing in dev (`vite.config.ts`), Caddy does it in Docker (`docker/Caddyfile`). Convex checks tokens against a static `JWKS` env var, never against a fetched URL.
+
+## Setup and commands
+
+Needs Node 22, npm and Docker.
+
+- `npm ci`: install. `npx playwright install chromium`: once, for e2e.
+- `scripts/dev-backend.sh`: start and configure the local backend container (`copy-that-dev`), write `.env.local`, deploy functions. Safe to re-run.
+- `npm run dev`: Vite dev server at http://localhost:5173. Use `localhost`, not a LAN address (Web Crypto needs a secure context).
+- `npx convex deploy -y --typecheck disable --codegen disable`: push `convex/` changes to the dev backend.
+- `npx convex codegen`: regenerate `convex/_generated/`.
+- `npm run typecheck`: `tsc -b` over the whole project.
+- `npm test`: Vitest unit tests (in `src/crypto`).
+- `npm run build`: typecheck, then `vite build`.
+- `BASE=http://localhost:5173 npm run e2e`: the browser test (`e2e/flow.cjs`). It needs `npm run dev` running and a backend with no owner account yet, so reset dev data between runs (see docs/development.md, "Resetting dev data").
+
+Before finishing any change, run `npm run typecheck` and `npm test`. For UI or flow changes, also run the e2e test against a fresh backend. CI (`.github/workflows/ci.yml`) runs typecheck, tests and build only. It does not run e2e and does not check `convex/_generated`.
+
+## Repo map
+
+- `src/app/`: screens (`App.tsx`, `AuthScreens.tsx`, `Clipboard.tsx`, `useItems.ts`).
+- `src/crypto/`: all encryption (`index.ts`, `kdf.ts`, `argon2.worker.ts`) and its tests (`crypto.test.ts`).
+- `src/lib/`: auth client, formatting, theme. `src/ui/`: shared components and design tokens (`tokens.css`).
+- `convex/`: `schema.ts`, `auth.ts`, `auth.config.ts`, `http.ts`, `items.ts`, `vault.ts`, `crons.ts`, `lib/auth.ts` (`requireUserId`), `lib/config.ts` (instance settings), `_generated/` (committed).
+- `docker/`: `server.Dockerfile`, `web.Dockerfile`, `Caddyfile`, `server-entrypoint.sh`, `bootstrap-jwks.mjs`.
+- `scripts/dev-backend.sh`, `e2e/flow.cjs`, `design/` (notes and tokens), `PLAN.md` (product plan), `CHANGELOG.md`.
+
+## Hard rules
+
+Security:
+- Plaintext item content, file names and keys never leave the browser. The server stores only ciphertext. Do not send, store or index anything readable on the server.
+- Never weaken `src/crypto`. Keep AES-256-GCM, the Argon2id parameters (`DEFAULT_KDF`), and the CTB2 file format that binds every chunk to its file. Item meta binds the `fid`, `thid` and `tid` IDs. Changing a format needs a migration plan and a test.
+- Never log secrets, keys, passphrases or plaintext, on the client or the server.
+- Every public Convex function must check the caller and only touch that caller's data: mutations call `requireUserId` (throws when signed out); queries use `authComponent.safeGetAuthUser` and return empty or `null` when signed out (see `items.list`, `vault.get`). Look up documents by the caller's `userId` and check ownership before changing anything (see `items.remove`). Only `auth.authInfo` is intentionally public. Background jobs use `internalMutation` or `internalQuery`, never public functions.
+- Convex mutations are transactional: a throw rolls back everything, including cleanup. A mutation that must keep a cleanup must not throw after it. Return a value instead (see `items.create` returning `{ error }`).
+
+Repo hygiene:
+- Regenerate and commit `convex/_generated/` with any change to `convex/schema.ts` or function signatures. The Docker server deploys with codegen disabled and uses the committed files.
+- Never commit `.env`, `.env.local` or `docker/certs/*.crt`.
+- Do not add dependencies unless the need is clear. Prefer the platform and existing packages.
+
+## Conventions
+
+- TypeScript strict. Fix type errors; do not silence them.
+- Plain CSS using the tokens in `src/ui/tokens.css`. No Tailwind or CSS-in-JS.
+- Every screen works in the light and Midnight (dark) themes and on phones.
+- Shortcuts show ⌘ on Apple devices and Ctrl elsewhere, and accept either. Never ship a Mac-only shortcut.
+- UI copy is plain and sentence case.
+- Instance configuration comes from Convex env vars through `convex/lib/config.ts`. Add new settings there, then to `.env.example`, `docker/server-entrypoint.sh`, `scripts/dev-backend.sh` and docs/development.md.
+
+## Docker
+
+Two images: `docker/server.Dockerfile` (Convex backend plus this app's functions) and `docker/web.Dockerfile` (built app served by Caddy). `docker/server-entrypoint.sh` starts the backend, maps `.env` settings onto Convex env vars on every start, keeps the auth secret and JWKS in the data volume, then runs `convex deploy`. The first start creates the signing keys with `auth:rotateKeys`.
+
+Build and run the whole stack from source (needs a `.env`, see docs/development.md). This tags the local builds with the `ghcr.io/...:latest` names from `docker-compose.yml`, replacing any pulled images:
+
+```bash
+docker compose up -d --build
+```
+
+`.github/workflows/images.yml` publishes both images to GHCR from `main` and `v*` tags.
+
+## Commits and pull requests
+
+- Small, focused commits with a clear message. Do not mix refactors with behavior changes.
+- Add a line under "Unreleased" in `CHANGELOG.md` for user-visible changes.
+- Update `README.md` or docs/development.md when behavior, settings or commands change.
+- State in the PR how you tested (typecheck, unit tests, e2e).
+
+## Avoid
+
+- Committing agent files that are not ours. The Convex CLI may append its own block to this file, see below.
+- Running `npx convex dev`, `deploy`, `run` or `env` against a backend that someone else is testing against.
+- Weakening or skipping crypto tests to make a change pass.
+
+## Convex CLI and this file
+
+When `npx convex dev` or `deploy` runs under a detected AI agent on a developer machine (not in CI, not with a deploy key), it keeps a block between `<!-- BEGIN:convex-agent-rules -->` and `<!-- END:convex-agent-rules -->` at the end of this file. It never rewrites text outside those markers, so keep our content above them and leave the markers intact. `CLAUDE.md` contains `@AGENTS.md`, so the CLI leaves it alone. To stop the CLI touching these files, run `npx convex ai-files disable` (it writes `aiFiles.enabled: false` to `convex.json`).

@@ -7,6 +7,10 @@ export default defineConfig({
   plugins: [react()],
   worker: { format: "es" },
   server: {
+    // The dev backend's origins are set to http://localhost:5173 (scripts/dev-backend.sh), so
+    // fail loudly instead of moving to another port when 5173 is taken.
+    port: 5173,
+    strictPort: true,
     proxy: {
       "/api/auth": { target: "http://127.0.0.1:3211", changeOrigin: false },
       "/api": { target: "http://127.0.0.1:3210", ws: true, changeOrigin: false },
