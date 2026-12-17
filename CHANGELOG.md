@@ -4,6 +4,10 @@ All notable changes to Copy That are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Fixed
+
+- Sign-in failed with "Invalid origin" on some older browsers. The web server now sends `Referrer-Policy: same-origin`, so the browser sends its real origin with sign-in requests.
+
 ## [0.1.0] - 2026-12-17
 
 ### Added
