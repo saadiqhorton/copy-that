@@ -649,7 +649,9 @@ export function QuickLook(p: QuickLookProps) {
         </Button>
         <IconButton icon="close" label="Close preview" size="sm" onClick={p.onClose} />
       </div>
-      <div className={cx("ct-sheet-body", kind === "text" && "ct-sheet-body-text")} tabIndex={kind === "text" ? 0 : undefined}>
+      <div className={cx("ct-sheet-body", kind === "text" && "ct-sheet-body-text")} tabIndex={kind === "text" ? 0 : undefined}
+        role={kind === "text" ? "region" : undefined}
+        aria-label={kind === "text" ? "Text preview" : undefined}>
         {body}
       </div>
       <div className="ct-sheet-foot">

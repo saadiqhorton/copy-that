@@ -150,6 +150,34 @@ const BASE = process.env.BASE || 'http://localhost:5173';
     if (t !== secret) throw new Error('clipboard has ' + JSON.stringify(t));
     await page.keyboard.press('Escape');
   });
+  await step('long text preview starts at the top, scrolls, and Space closes it', async () => {
+    const long = Array.from({ length: 83 }, (_, i) => 'Scroll check line ' + (i + 1)).join('\n');
+    await page.getByRole('button', { name: 'New text' }).first().click();
+    await page.getByPlaceholder('Type or paste text').fill(long);
+    await page.getByRole('button', { name: 'Save' }).click();
+    const card = page.getByRole('button', { name: /Preview/ }).filter({ hasText: 'Scroll check line 1' }).first();
+    await card.waitFor({ timeout: 10000 });
+    await card.click();
+    const body = page.getByRole('region', { name: 'Text preview' });
+    await body.waitFor({ timeout: 5000 });
+    const m = () => body.evaluate((e) => ({ top: e.scrollTop, over: e.scrollHeight - e.clientHeight, first: e.querySelector('.ct-sheet-text').getBoundingClientRect().top - e.getBoundingClientRect().top }));
+    let r = await m();
+    if (r.top !== 0 || r.first !== 0 || r.over <= 0) throw new Error('preview does not start at the top of scrollable text: ' + JSON.stringify(r));
+    await body.hover();
+    await page.mouse.wheel(0, 600);
+    await page.waitForFunction(() => document.querySelector('[aria-label="Text preview"]').scrollTop > 0, null, { timeout: 5000 });
+    await page.keyboard.press('Space');
+    await page.getByRole('dialog', { name: /Preview/ }).waitFor({ state: 'detached', timeout: 5000 });
+    // Space on a button inside the preview must press that button, not close the preview.
+    await page.getByRole('button', { name: 'Preview Secret text' }).click();
+    const dlg = page.getByRole('dialog', { name: /Preview/ });
+    await dlg.waitFor({ timeout: 5000 });
+    await page.getByRole('button', { name: 'Reveal' }).focus();
+    await page.keyboard.press('Space');
+    await dlg.getByText('S3cret-token-9f2a').waitFor({ timeout: 5000 });
+    await page.keyboard.press('Escape');
+    await dlg.waitFor({ state: 'detached', timeout: 5000 });
+  });
   await step('drag and drop a file onto the page', async () => {
     await page.evaluate(() => {
       const dt = new DataTransfer();
