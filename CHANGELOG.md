@@ -4,6 +4,10 @@ All notable changes to Copy That are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Fixed
+
+- Long text previews now scroll and start at the top.
+
 ## [0.1.0] - 2026-12-17
 
 ### Added

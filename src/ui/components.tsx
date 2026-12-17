@@ -649,7 +649,9 @@ export function QuickLook(p: QuickLookProps) {
         </Button>
         <IconButton icon="close" label="Close preview" size="sm" onClick={p.onClose} />
       </div>
-      <div className="ct-sheet-body">{body}</div>
+      <div className={cx("ct-sheet-body", kind === "text" && "ct-sheet-body-text")} tabIndex={kind === "text" ? 0 : undefined}>
+        {body}
+      </div>
       <div className="ct-sheet-foot">
         <span>Decrypted on this device only</span>
         <span>Space or Esc to close</span>
