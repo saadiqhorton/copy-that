@@ -15,10 +15,27 @@ const UI = [/^src\/app\//, /^src\/ui\//, /^src\/lib\//, /^index\.html$/]
 const TEST = 'e2e/flow.cjs'
 
 let base = ''
-const candidates = args.includes('--base') ? [baseArg] : [process.env.CHECK_BASE, 'origin/main', 'main'].filter(Boolean)
+let firstPush = false
+const explicitBase = args.includes('--base') || Boolean(process.env.CHECK_BASE)
+const candidates = args.includes('--base') ? [baseArg] : process.env.CHECK_BASE ? [process.env.CHECK_BASE] : ['origin/main', 'main']
+if (args.includes('--base') && (!baseArg || baseArg.startsWith('--'))) {
+  console.error('check-e2e-touched: --base requires a git revision.')
+  process.exit(1)
+}
 for (const c of candidates) {
+  // An all-zero GitHub `before` SHA denotes the first push to a branch.
+  // Compare it with the empty tree so every file in the initial commit counts.
+  if (/^0+$/.test(c)) {
+    base = git('hash-object', '-t', 'tree', '/dev/null')
+    firstPush = true
+    break
+  }
   base = tryGit('merge-base', 'HEAD', c)
   if (base) break
+  if (explicitBase) {
+    console.error(`check-e2e-touched: cannot resolve explicit comparison base '${c}'.`)
+    process.exit(1)
+  }
 }
 if (!base) {
   console.error(`check-e2e-touched: cannot find a base to compare with (tried ${candidates.join(', ')}).`)
@@ -27,9 +44,13 @@ if (!base) {
 }
 
 // Committed changes since the base, plus uncommitted and untracked ones.
+// Once a comparison base is selected, failures to inspect the tree must fail
+// the check rather than silently appearing as an unchanged branch.
 const changed = new Set([
-  ...tryGit('diff', '--name-only', base).split('\n'),
-  ...tryGit('ls-files', '--others', '--exclude-standard').split('\n'),
+  ...git('diff', '--name-only', base, 'HEAD').split('\n'),
+  ...git('diff', '--name-only').split('\n'),
+  ...git('diff', '--cached', '--name-only').split('\n'),
+  ...git('ls-files', '--others', '--exclude-standard').split('\n'),
 ].filter(Boolean))
 
 const ui = [...changed].filter((f) => UI.some((re) => re.test(f)))
@@ -38,7 +59,7 @@ if (!ui.length || changed.has(TEST)) {
   process.exit(0)
 }
 
-const exempt = tryGit('log', `${base}..HEAD`, '--format=%B').split('\n').find((l) => /^E2E-Exempt:\s*\S.{9,}/i.test(l))
+const exempt = git('log', ...(firstPush ? ['HEAD'] : [`${base}..HEAD`]), '--format=%B').split('\n').find((l) => /^E2E-Exempt:\s*\S.{9,}/i.test(l))
 if (exempt) {
   console.log(`e2e-touched OK (exempt: ${exempt.replace(/^E2E-Exempt:\s*/i, '')})`)
   process.exit(0)

@@ -180,6 +180,16 @@ const BASE = process.env.BASE || 'http://localhost:5173';
     await card.click();
     const body = page.getByRole('region', { name: 'Text preview' });
     await body.waitFor({ timeout: 5000 });
+    await page.waitForFunction(() => document.activeElement?.matches('[aria-label="Text preview"]'));
+    for (const key of ['Tab', 'Tab', 'Tab', 'Shift+Tab', 'Shift+Tab', 'Shift+Tab']) {
+      await page.keyboard.press(key);
+      if (!await page.evaluate(() => !!document.activeElement?.closest('.preview-wrap'))) throw new Error('focus escaped preview on ' + key);
+    }
+    await body.focus();
+    for (const key of ['Shift+Space', 'Control+Space', 'Alt+Space', 'Meta+Space']) {
+      await page.keyboard.press(key);
+      if (!await body.isVisible()) throw new Error(key + ' closed the preview');
+    }
     const m = () => body.evaluate((e) => ({ top: e.scrollTop, over: e.scrollHeight - e.clientHeight, first: e.querySelector('.ct-sheet-text').getBoundingClientRect().top - e.getBoundingClientRect().top }));
     let r = await m();
     if (r.top !== 0 || r.first !== 0 || r.over <= 0) throw new Error('preview does not start at the top of scrollable text: ' + JSON.stringify(r));
@@ -188,6 +198,7 @@ const BASE = process.env.BASE || 'http://localhost:5173';
     await page.waitForFunction(() => document.querySelector('[aria-label="Text preview"]').scrollTop > 0, null, { timeout: 5000 });
     await page.keyboard.press('Space');
     await page.getByRole('dialog', { name: /Preview/ }).waitFor({ state: 'detached', timeout: 5000 });
+    if (!await card.evaluate((el) => el === document.activeElement)) throw new Error('focus did not return to the card');
     // Space on a button inside the preview must press that button, not close the preview.
     await page.getByRole('button', { name: 'Preview Secret text' }).click();
     const dlg = page.getByRole('dialog', { name: /Preview/ });
@@ -227,6 +238,12 @@ const BASE = process.env.BASE || 'http://localhost:5173';
     await page.locator('.ct-prow-action .ct-key').first().waitFor({ timeout: 5000 });
     await collectHints(page);
     const enterHints = await hintsOf(page, '.ct-prow-action .ct-key');
+    // Simulate the Enter that accepts an IME candidate, then press a normal Enter.
+    const search = palette.getByRole('textbox');
+    const accepted = await search.evaluate((input) => input.dispatchEvent(new KeyboardEvent('keydown', {
+      key: 'Enter', isComposing: true, bubbles: true, cancelable: true,
+    })));
+    if (!accepted || !await palette.isVisible()) throw new Error('search intercepted IME confirmation');
     await page.keyboard.press('Enter');
     await page.getByRole('dialog', { name: /Preview/ }).waitFor({ timeout: 5000 });
     verified(...enterHints);
@@ -382,6 +399,28 @@ const BASE = process.env.BASE || 'http://localhost:5173';
     await p.screenshot({ path: path.join(OUT, '12-phone-quicklook.png') });
     await p.keyboard.press('Escape');
     await noScroll('after adding');
+    await p.getByRole('button', { name: /Preview/ }).filter({ hasText: 'Scroll check line 1' }).first().tap();
+    const region = p.getByRole('region', { name: 'Text preview' });
+    await region.waitFor();
+    await p.setViewportSize({ width: 844, height: 390 });
+    await p.waitForTimeout(400);
+    await noScroll('in landscape preview');
+    for (const label of ['Copy text', 'Close preview', 'Delete']) {
+      const control = p.locator('.preview-wrap').getByRole('button', { name: label, exact: true });
+      const box = await control.boundingBox();
+      if (!box || box.y < 0 || box.y + box.height > 390) throw new Error(label + ' clipped in landscape');
+      await inView(control, label);
+    }
+    const box = await region.boundingBox();
+    if (!box || box.height < 60) throw new Error('text area collapsed in landscape');
+    const session = await c.newCDPSession(p);
+    for (const [type, fraction] of [['touchStart', 0.85], ['touchMove', 0.5], ['touchMove', 0.15], ['touchEnd', 0]]) {
+      const touchPoints = fraction ? [{ x: box.x + box.width / 2, y: box.y + box.height * fraction }] : [];
+      await session.send('Input.dispatchTouchEvent', { type, touchPoints });
+      await p.waitForTimeout(50);
+    }
+    await p.waitForFunction(() => document.querySelector('[aria-label="Text preview"]')?.scrollTop > 0, null, { timeout: 5000 });
+    await p.getByRole('button', { name: 'Close preview' }).tap();
     await c.close();
   });
   await step('every screen in light and Midnight, on desktop and phone', async () => {

@@ -572,7 +572,7 @@ export function CommandPalette(p: CommandPaletteProps) {
           autoFocus
           onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {
             // Enter opens the highlighted row. The row shows an Enter keycap, so this must work.
-            if (e.key === "Enter" && flat[sel] && p.onSelect) {
+            if (e.key === "Enter" && !e.nativeEvent.isComposing && e.nativeEvent.keyCode !== 229 && flat[sel] && p.onSelect) {
               e.preventDefault();
               p.onSelect(flat[sel]);
             }
@@ -641,7 +641,7 @@ export function QuickLook(p: QuickLookProps) {
   else body = <FileIcon ext={p.ext as string} size="lg" />;
 
   return (
-    <div className={cx("ct-sheet", p.animate && "ct-enter")} role="dialog" aria-label={"Preview " + (p.name || "")}>
+    <div className={cx("ct-sheet", p.animate && "ct-enter")} role="dialog" aria-label={"Preview " + (p.name || "")} tabIndex={-1}>
       <div className="ct-sheet-head">
         <div className="ct-sheet-title">
           <div className="ct-name" style={{ fontSize: 15 }}>

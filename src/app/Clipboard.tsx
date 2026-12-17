@@ -311,6 +311,33 @@ function Preview({ item, cryptoKey, meta, onClose, onCopy, onDelete }: {
 }) {
   const [src, setSrc] = useState<string>();
   const [revealed, setRevealed] = useState(item.kind !== "secret");
+  const wrapRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const wrap = wrapRef.current;
+    if (!wrap) return;
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const sheet = wrap.querySelector<HTMLElement>(".ct-sheet");
+    (wrap.querySelector<HTMLElement>(".ct-sheet-body-text") ?? sheet)?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Tab") return;
+      const controls = wrap.querySelectorAll<HTMLElement>('button:not(:disabled), [tabindex="0"]');
+      const first = controls[0];
+      const last = controls[controls.length - 1];
+      if (event.shiftKey && (event.target === first || event.target === sheet)) {
+        event.preventDefault();
+        last?.focus();
+      } else if (!event.shiftKey && event.target === last) {
+        event.preventDefault();
+        first?.focus();
+      }
+    };
+    wrap.addEventListener("keydown", onKeyDown);
+    return () => {
+      wrap.removeEventListener("keydown", onKeyDown);
+      if (previous?.isConnected && previous !== document.body && previous !== document.documentElement) previous.focus();
+      else document.querySelector<HTMLElement>(".ct-trigger")?.focus();
+    };
+  }, [item.kind]);
   useEffect(() => {
     if (item.kind !== "image") return;
     let url: string | undefined;
@@ -321,7 +348,7 @@ function Preview({ item, cryptoKey, meta, onClose, onCopy, onDelete }: {
   const isText = item.kind === "text" || item.kind === "secret";
   return (
     <Overlay align="center" onDismiss={onClose}>
-      <div className="preview-wrap">
+      <div className="preview-wrap" ref={wrapRef}>
         <QuickLook
           animate
           kind={item.kind === "secret" ? "text" : item.kind}

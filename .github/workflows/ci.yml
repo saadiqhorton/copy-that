@@ -24,6 +24,11 @@ jobs:
         run: npm run check:docs
 
       - name: UI changes come with a browser test
+        env:
+          # Compare PRs with their target branch. On main pushes, use the prior
+          # commit because origin/main already points at HEAD. Feature branch
+          # pushes fall back to origin/main in the script.
+          CHECK_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || (github.ref == 'refs/heads/main' && github.event.before || '') }}
         run: npm run check:e2e-touched
 
       - name: Typecheck

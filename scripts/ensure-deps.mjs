@@ -11,18 +11,32 @@ import { spawnSync } from 'node:child_process'
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const readJSON = (f) => JSON.parse(readFileSync(join(root, f), 'utf8'))
 
-const pkg = readJSON('package.json')
 const lock = readJSON('package-lock.json')
 
 // Only this repo's own node_modules counts. Node also looks in parent folders, which hides a
-// missing install (for example in a git worktree inside another checkout).
+// missing install (for example in a git worktree inside another checkout). Check every package
+// location in the lockfile, not just direct dependencies: a missing or stale transitive package
+// can otherwise make a command fail after this guard incorrectly declares the install current.
 const stale = []
-for (const name of Object.keys({ ...pkg.dependencies, ...pkg.devDependencies })) {
-  const wanted = lock.packages?.[`node_modules/${name}`]?.version
-  const file = join(root, 'node_modules', name, 'package.json')
-  if (!existsSync(file)) stale.push(`${name} is not installed`)
-  else if (wanted && readJSON(`node_modules/${name}/package.json`).version !== wanted) {
-    stale.push(`${name} is ${readJSON(`node_modules/${name}/package.json`).version}, the lockfile wants ${wanted}`)
+for (const [location, wanted] of Object.entries(lock.packages ?? {})) {
+  if (!location.startsWith('node_modules/') || !wanted.version) continue
+  const file = join(root, location, 'package.json')
+  const label = location.slice('node_modules/'.length)
+  if (!existsSync(file)) {
+    // npm legitimately omits optional packages for other platforms (and can omit optional
+    // packages when configured to do so). Their absence must not cause an npm ci loop.
+    if (!wanted.optional) stale.push(`${label} is not installed`)
+    continue
+  }
+  let installed
+  try {
+    installed = JSON.parse(readFileSync(file, 'utf8')).version
+  } catch {
+    stale.push(`${label} has an unreadable package.json`)
+    continue
+  }
+  if (installed !== wanted.version) {
+    stale.push(`${label} is ${installed ?? 'unversioned'}, the lockfile wants ${wanted.version}`)
   }
 }
 if (!stale.length) process.exit(0)

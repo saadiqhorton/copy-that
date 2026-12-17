@@ -21,12 +21,12 @@ Needs Node 22, npm and Docker.
 - `npm test`: Vitest unit tests (in `src/crypto`).
 - `npm run build`: typecheck, then `vite build`.
 - `npm run check:docs`: check that commands, paths and ports named in the docs match the repo.
-- `npm run check:e2e-touched`: fail when the branch changes the UI (`src/app`, `src/ui`, `src/lib`) but not `e2e/flow.cjs`.
+- `npm run check:e2e-touched` requires changes to `e2e/flow.cjs` for changes under `src/app`, `src/ui`, `src/lib` or in `index.html`. For changes a browser cannot observe, add a commit message line such as `E2E-Exempt: internal rename`. Give at least 10 characters of explanation. CI compares pull requests with their target, pushes to main with the previous revision, and feature branches with main.
 - `npm run verify`: all the static checks above, in one command.
-- `npm run verify:ui`: `verify`, then the browser test against the live app on a fresh backend. It starts Docker, Chromium, the backend and the dev server itself, and removes what it started (its backend is the container `copy-that-verify`, never `copy-that-dev`; it refuses to run while another container holds ports 3210 or 3211, or something serves port 5173). **This is the one command that says a change is done.**
+- `npm run verify:ui` runs the static checks, installs Chromium if needed and starts a fresh Convex backend and Vite. Keep ports 3210, 3211 and 5173 free. Each run cleans up its own backend, volume and Vite process and leaves your `.env.local` intact. Install Docker first. On Linux the script can start `dockerd` if your user has permission, and leaves the daemon running.
 - `BASE=http://localhost:5173 npm run e2e`: only the browser test (`e2e/flow.cjs`), against an app you already started. CI uses this. Prefer `verify:ui`.
 
-`dev`, `build`, `typecheck`, `test` and `e2e` run `npm ci` first when `node_modules` is missing or out of date. A failing check right after a fresh clone is a real failure of that check, not a missing install.
+Before `dev`, `build`, `typecheck`, `test` and `e2e`, `scripts/ensure-deps.mjs` checks installed package versions against `package-lock.json`, including transitive dependencies. It runs `npm ci` if a required package is missing or an installed version differs. npm may omit optional packages for other platforms.
 
 ## Definition of done
 
@@ -79,7 +79,7 @@ When a rule is broken and nothing catches it, add a check, then add the row here
 | The real app works end to end in a browser, with no page or console errors | `npm run e2e`, which fails on any page error (CI, on the Docker stack) |
 | Dependencies are installed before any check runs, so a missing install never looks like a failing check | `scripts/ensure-deps.mjs`, run by the `pre` script of `dev`, `build`, `typecheck`, `test` and `e2e` |
 | The browser test can be run with one command, with no Docker daemon, backend or dev server set up by hand | `npm run verify:ui` (`scripts/verify-ui.sh` starts `dockerd`, Chromium, a fresh backend and Vite) |
-| A UI change comes with a browser test step | `npm run check:e2e-touched` (CI), unless a commit says `E2E-Exempt: <reason>` |
+| A UI change comes with a browser test step | `npm run check:e2e-touched` (CI), unless a commit says `E2E-Exempt: <reason of at least 10 characters>` |
 | Every key hint the UI shows (`Esc`, `Space`, `Ctrl K`, ...) is pressed in the live app and does what it says | e2e steps "key hints on screen do what they say" and "every key hint on screen was pressed by a step above" |
 | Every screen works in light and Midnight, on desktop and phone: theme applied, no horizontal scroll, readable text | e2e step "every screen in light and Midnight, on desktop and phone" |
 | A change is reported done only with what was run and what was not | Review only (see "Definition of done") |
