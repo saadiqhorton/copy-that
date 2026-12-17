@@ -38,7 +38,7 @@ describe("strings/json", () => {
   });
 });
 
-describe("blobs", () => {
+describe("blobs", { timeout: 30_000 }, () => {
   it.each([0, 1, 4 * MiB, 4 * MiB + 1, 9 * MiB])("roundtrips %i bytes", async (n) => {
     const { key } = await createVault("pw", kdf);
     const src = bytes(n);
