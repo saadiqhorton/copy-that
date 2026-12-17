@@ -88,14 +88,23 @@ export async function unlockVault(passphrase: string, record: VaultRecord): Prom
 }
 
 // ---- strings / JSON ----
-export async function encryptString(key: CryptoKey, s: string): Promise<string> {
+export const randomId = () => Array.from(rand(16), (b) => b.toString(16).padStart(2, "0")).join("");
+export const idAad = (id: string) => enc.encode(id);
+
+export async function encryptString(key: CryptoKey, s: string, aad?: Uint8Array): Promise<string> {
   const iv = rand(12);
-  const ct = new Uint8Array(await subtle().encrypt({ name: "AES-GCM", iv }, key, enc.encode(s)));
+  const ct = new Uint8Array(
+    await subtle().encrypt({ name: "AES-GCM", iv, ...(aad ? { additionalData: aad as BufferSource } : {}) }, key, enc.encode(s)),
+  );
   return toB64(concat(iv, ct));
 }
-export async function decryptString(key: CryptoKey, b64: string): Promise<string> {
+export async function decryptString(key: CryptoKey, b64: string, aad?: Uint8Array): Promise<string> {
   const b = fromB64(b64);
-  const pt = await subtle().decrypt({ name: "AES-GCM", iv: b.slice(0, 12) }, key, b.slice(12) as BufferSource);
+  const pt = await subtle().decrypt(
+    { name: "AES-GCM", iv: b.slice(0, 12), ...(aad ? { additionalData: aad as BufferSource } : {}) },
+    key,
+    b.slice(12) as BufferSource,
+  );
   return dec.decode(pt);
 }
 export const encryptJSON = (key: CryptoKey, value: unknown) => encryptString(key, JSON.stringify(value));
@@ -144,13 +153,24 @@ export async function encryptBlob(
   return new Blob(parts, { type: "application/octet-stream" });
 }
 
+/** Hex of the random file ID in a CTB2 header; stored in item meta to bind the file to its item. */
+export async function blobFileId(encBlob: Blob): Promise<string> {
+  const header = new Uint8Array(await encBlob.slice(0, HEADER).arrayBuffer());
+  if (header.length < HEADER || String.fromCharCode(...header.subarray(0, 4)) !== "CTB2") {
+    throw new Error("Corrupted file");
+  }
+  return Array.from(header.subarray(8, 24), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 export async function decryptBlob(
   key: CryptoKey,
   data: Blob,
   type?: string,
   onProgress?: (fraction: number) => void,
+  expectId?: string,
 ): Promise<Blob> {
   const header = new Uint8Array(await data.slice(0, HEADER).arrayBuffer());
+  if (expectId !== undefined && (await blobFileId(data)) !== expectId) throw new Error("Corrupted file");
   if (header.length < HEADER || String.fromCharCode(...header.subarray(0, 4)) !== "CTB2") {
     throw new Error("Corrupted file");
   }

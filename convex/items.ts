@@ -166,3 +166,27 @@ export const purgeExpired = internalMutation({
     if (docs.length === 100) await ctx.scheduler.runAfter(0, internal.items.purgeExpired, {});
   },
 });
+
+// Files uploaded but never attached to an item (tab closed or network dropped
+// between upload and create) are not visited by purgeExpired; sweep them here.
+export const purgeOrphanUploads = internalMutation({
+  args: { cursor: v.optional(v.string()) },
+  handler: async (ctx, { cursor }) => {
+    const cutoff = Date.now() - 3600_000;
+    const page = await ctx.db.system
+      .query("_storage")
+      .order("asc")
+      .paginate({ cursor: cursor ?? null, numItems: 100 });
+    for (const file of page.page) {
+      if (file._creationTime >= cutoff) return; // ascending: the rest are younger
+      const byBlob = await ctx.db.query("items").withIndex("by_blob", (q) => q.eq("blob", file._id)).first();
+      if (byBlob) continue;
+      const byThumb = await ctx.db.query("items").withIndex("by_thumb", (q) => q.eq("thumb", file._id)).first();
+      if (byThumb) continue;
+      await ctx.storage.delete(file._id);
+    }
+    if (!page.isDone) {
+      await ctx.scheduler.runAfter(0, internal.items.purgeOrphanUploads, { cursor: page.continueCursor });
+    }
+  },
+});

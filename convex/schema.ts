@@ -26,5 +26,7 @@ export default defineSchema({
     expiresAt: v.number(),
   })
     .index("by_user_created", ["userId", "createdAt"])
-    .index("by_expires", ["expiresAt"]),
+    .index("by_expires", ["expiresAt"])
+    .index("by_blob", ["blob"])
+    .index("by_thumb", ["thumb"]),
 });

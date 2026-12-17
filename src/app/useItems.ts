@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import type { FunctionReturnType } from "convex/server";
 import type { api } from "../../convex/_generated/api";
-import { decryptBlob, decryptJSON, decryptString } from "../crypto";
+import { decryptBlob, decryptJSON, decryptString, idAad } from "../crypto";
 
 export type ServerItem = FunctionReturnType<typeof api.items.list>[number];
-export type ItemMeta = { name: string; mime: string; size: number; lines?: number };
+export type ItemMeta = { name: string; mime: string; size: number; lines?: number; tid?: string; fid?: string; thid?: string };
 export type ClipItem = ServerItem & { m: ItemMeta; plain?: string; thumbSrc?: string };
 
 /** Decrypts metadata, text and thumbnails as items arrive. Results are cached per item. */
@@ -29,12 +29,14 @@ export function useDecryptedItems(key: CryptoKey, items: ServerItem[] | undefine
       (async () => {
         try {
           const m = await decryptJSON<ItemMeta>(key, item.meta);
-          const plain = item.text ? await decryptString(key, item.text) : undefined;
+          if (item.text && !m.tid) throw new Error("Corrupted item");
+          if (item.thumbUrl && !m.thid) throw new Error("Corrupted item");
+          const plain = item.text ? await decryptString(key, item.text, idAad(m.tid!)) : undefined;
           cache.current.set(id, { m, plain });
           bump((n) => n + 1);
           if (item.thumbUrl) {
             const res = await fetch(item.thumbUrl);
-            const blob = await decryptBlob(key, await res.blob(), "image/webp");
+            const blob = await decryptBlob(key, await res.blob(), "image/webp", undefined, m.thid);
             const entry = cache.current.get(id);
             if (entry) { entry.thumbSrc = URL.createObjectURL(blob); bump((n) => n + 1); }
           }
@@ -62,9 +64,10 @@ export function useDecryptedItems(key: CryptoKey, items: ServerItem[] | undefine
 /** Downloads and decrypts an item's file body. */
 export async function fetchPlainBlob(key: CryptoKey, item: ClipItem, onProgress?: (f: number) => void): Promise<Blob> {
   if (!item.blobUrl) throw new Error("This item has no file.");
+  if (!item.m.fid) throw new Error("This item is corrupted.");
   const res = await fetch(item.blobUrl);
   if (!res.ok) throw new Error("Couldn't download it. Try again.");
-  return decryptBlob(key, await res.blob(), item.m.mime || "application/octet-stream", onProgress);
+  return decryptBlob(key, await res.blob(), item.m.mime || "application/octet-stream", onProgress, item.m.fid);
 }
 
 /** Uploads already-encrypted bytes to a Convex upload URL, with progress. */

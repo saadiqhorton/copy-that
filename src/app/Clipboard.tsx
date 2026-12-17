@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
-import { encryptBlob, encryptJSON, encryptString, makeThumbnail } from "../crypto";
+import { blobFileId, encryptBlob, encryptJSON, encryptString, idAad, makeThumbnail, randomId } from "../crypto";
 import { errorMessage, extOf, formatBytes, timeLeft, typeLabel } from "../lib/format";
 import type { Theme } from "../lib/theme";
 import {
@@ -55,8 +55,8 @@ export function Clipboard({ cryptoKey: key, theme, onToggleTheme, onLock }: {
   const addText = useCallback(async (text: string, secret = false) => {
     if (!text.trim()) return;
     try {
-      const meta: ItemMeta = { name: secret ? "Secret text" : "Text", mime: "text/plain", size: new TextEncoder().encode(text).length, lines: text.split("\n").length };
-      await create({ kind: secret ? "secret" : "text", meta: await encryptJSON(key, meta), text: await encryptString(key, text) });
+      const meta: ItemMeta = { name: secret ? "Secret text" : "Text", mime: "text/plain", size: new TextEncoder().encode(text).length, lines: text.split("\n").length, tid: randomId() };
+      await create({ kind: secret ? "secret" : "text", meta: await encryptJSON(key, meta), text: await encryptString(key, text, idAad(meta.tid!)) });
       say(secret ? "Secret saved" : "Text saved", "check");
     } catch (e) {
       say(errorMessage(e), "close");
@@ -75,12 +75,15 @@ export function Clipboard({ cryptoKey: key, theme, onToggleTheme, onLock }: {
       const thumbPlain = kind === "image" ? await makeThumbnail(file) : null;
       const body = await encryptBlob(key, file, (f) => setProgress(f * 0.3));
       const blob = (await uploadEncrypted(await genUrl({ size: body.size }), body, (f) => setProgress(0.3 + f * 0.65))) as Id<"_storage">;
+      const fid = await blobFileId(body);
       let thumb: Id<"_storage"> | undefined;
+      let thid: string | undefined;
       if (thumbPlain) {
         const tBody = await encryptBlob(key, thumbPlain);
+        thid = await blobFileId(tBody);
         thumb = (await uploadEncrypted(await genUrl({ size: tBody.size }), tBody)) as Id<"_storage">;
       }
-      const meta: ItemMeta = { name, mime: file.type || "application/octet-stream", size: file.size };
+      const meta: ItemMeta = { name, mime: file.type || "application/octet-stream", size: file.size, fid, thid };
       await create({ kind, meta: await encryptJSON(key, meta), blob, thumb });
       say("Encrypted and uploaded", "upload");
     } catch (e) {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   WrongPassphraseError, createVault, unlockVault, encryptString, decryptString, encryptJSON, decryptJSON,
-  encryptBlob, decryptBlob, toB64, fromB64,
+  encryptBlob, decryptBlob, blobFileId, toB64, fromB64,
 } from "./index";
 
 const kdf = { m: 1024, t: 1, p: 1 };
@@ -79,5 +79,26 @@ describe("base64", () => {
   it("roundtrips 1 MB", () => {
     const b = bytes(1_000_000);
     expect(fromB64(toB64(b))).toEqual(b);
+  });
+});
+
+describe("item binding", () => {
+  it("blobFileId matches and decryptBlob rejects a mismatched expectId", async () => {
+    const { key } = await createVault("pw", kdf);
+    const a = await encryptBlob(key, new Blob([bytes(100)]));
+    const b = await encryptBlob(key, new Blob([bytes(100)]));
+    const ida = await blobFileId(a);
+    expect(ida).toMatch(/^[0-9a-f]{32}$/);
+    expect(await blobFileId(b)).not.toBe(ida);
+    expect(await bufOf(await decryptBlob(key, a, undefined, undefined, ida))).toEqual(bytes(100));
+    await expect(decryptBlob(key, a, undefined, undefined, await blobFileId(b))).rejects.toThrow("Corrupted file");
+    await expect(blobFileId(new Blob([bytes(40)]))).rejects.toThrow("Corrupted file");
+  });
+  it("decryptString rejects the wrong AAD", async () => {
+    const { key } = await createVault("pw", kdf);
+    const ct = await encryptString(key, "hi", new TextEncoder().encode("id1"));
+    expect(await decryptString(key, ct, new TextEncoder().encode("id1"))).toBe("hi");
+    await expect(decryptString(key, ct, new TextEncoder().encode("id2"))).rejects.toThrow();
+    await expect(decryptString(key, ct)).rejects.toThrow();
   });
 });
