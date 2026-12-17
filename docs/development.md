@@ -271,7 +271,7 @@ Both images build, and the full stack built from them passes the e2e test (`BASE
 
 ## CI and image publishing
 
-`.github/workflows/ci.yml` runs on every push and pull request. It runs `npm ci`, `tsc --noEmit`, `npm test` and `vite build` on Node 22. It does not run e2e, and it does not check that `convex/_generated` is up to date. Do both yourself.
+`.github/workflows/ci.yml` runs on every push and pull request. The `check` job runs `npm ci`, `npm run check:docs`, `npm run typecheck`, `npm test` and `vite build` on Node 22. The `e2e` job builds the Docker stack from source, waits for the server to be healthy, and runs `npm run e2e` against it; on failure it uploads `e2e/out/` and the compose logs. The e2e test fails on any page or console error, even when every step passes. CI does not check that `convex/_generated` is up to date. Do that yourself.
 
 `.github/workflows/images.yml` runs on pushes to `main`, on tags that start with `v`, and by hand. It builds the server and web images for amd64 and arm64 and pushes them to `ghcr.io/<owner>/copy-that-server` and `ghcr.io/<owner>/copy-that-web`. Tags are `latest` (from `main` only), the version and major.minor (from `v*` tags), and the commit SHA.
 

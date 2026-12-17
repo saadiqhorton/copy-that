@@ -22,7 +22,9 @@ Needs Node 22, npm and Docker.
 - `npm run build`: typecheck, then `vite build`.
 - `BASE=http://localhost:5173 npm run e2e`: the browser test (`e2e/flow.cjs`). It needs `npm run dev` running and a backend with no owner account yet, so reset dev data between runs (see docs/development.md, "Resetting dev data").
 
-Before finishing any change, run `npm run typecheck` and `npm test`. For UI or flow changes, also run the e2e test against a fresh backend. CI (`.github/workflows/ci.yml`) runs typecheck, tests and build only. It does not run e2e and does not check `convex/_generated`.
+- `npm run check:docs`: check that commands, paths and ports named in the docs match the repo.
+
+Before finishing any change, run `npm run typecheck`, `npm test` and `npm run check:docs`. For UI or flow changes, also run the e2e test against a fresh backend. CI (`.github/workflows/ci.yml`) runs the docs check, typecheck, tests and build, and runs the e2e test against the Docker stack built from source. It does not check `convex/_generated`.
 
 ## Repo map
 
@@ -55,6 +57,22 @@ Repo hygiene:
 - Shortcuts show ⌘ on Apple devices and Ctrl elsewhere, and accept either. Never ship a Mac-only shortcut.
 - UI copy is plain and sentence case.
 - Instance configuration comes from Convex env vars through `convex/lib/config.ts`. Add new settings there, then to `.env.example`, `docker/server-entrypoint.sh`, `scripts/dev-backend.sh` and docs/development.md.
+
+## Rules and what enforces them
+
+When a rule is broken and nothing catches it, add a check, then add the row here.
+
+| Rule | Enforced by |
+| --- | --- |
+| Commands, paths and ports in docs match the repo | `npm run check:docs` (CI) |
+| The real app works end to end in a browser, with no page or console errors | `npm run e2e`, which fails on any page error (CI, on the Docker stack) |
+| Crypto formats and bindings hold (CTB2, AAD, meta IDs) | `npm test` (CI) |
+| TypeScript strict, no type errors | `npm run typecheck` (CI) |
+| Docker images build | CI e2e job, `images.yml` |
+| Public Convex functions check the caller | Review only |
+| No plaintext, keys or secrets leave the browser or reach logs | Review only |
+| `convex/_generated/` regenerated with schema or signature changes | Review only |
+| Docs describe behavior correctly (beyond names, paths and ports) | Review only |
 
 ## Docker
 
