@@ -138,7 +138,8 @@ A "People" sheet, shown only to admins (menu item under the account menu). Same 
 - Invite field (email) and button.
 - Pending invites: email, expires, Copy link is not possible after creation, so show Resend and Revoke.
 - Members: email, role, joined date, Remove.
-- Remove user: deletes the account, its vault, items and storage blobs (a mutation that schedules the cleanup). Admin cannot remove themselves, and the last admin cannot be removed. Role transfer is out of scope for v1.
+- Remove user: deletes the account, its vault, items and storage blobs (a mutation that schedules the cleanup). Admin cannot remove themselves, and the last admin cannot be removed.
+- Make admin / Remove admin on each member row. The last admin cannot be demoted.
 
 Server checks admin on every mutation. The UI hiding is only for looks.
 
@@ -166,21 +167,21 @@ All limits are per user, not per instance, except `MAX_MEMBERS`. Settings are Co
 
 - The project owner's public instance is one deployment of this template, with `SIGNUP_MODE=open` and Google on if they want open sign-up, or `invite` otherwise. Milestone 8 is replaced by the milestones below.
 - Invite mode should also come to the self-hosted Docker version. It is the same Convex code. Only the email part differs: self-hosters without Resend use "copy invite link". Docker needs `SIGNUP_MODE`, `APP_NAME` and the optional mail variables in `.env.example` and `docker-compose.yml`. Households and small teams are a natural fit.
-- `owner` mode stays as the safe default for both.
+- `owner` mode stays the default for the Docker version; the hosted template defaults to `invite`.
 - PLAN.md "Abuse protection (hosted)" and the comparison table need updating after this is approved. Do that in the same PR as milestone H1.
 
-### Open questions
+### Decisions
 
-1. Should the template default to `invite` and leave open Google sign-up as an opt-in, or the reverse?
-2. Is a "Powered by Copy That" link in the footer acceptable to require, or should deployers be able to remove it?
-3. Do you want to use Resend only, or also support SMTP from the start (more setup for self-hosters)?
-4. Should an admin be able to promote another member to admin in v1?
+1. New copies default to `SIGNUP_MODE=invite`. Open sign-up (with Google) is opt-in.
+2. Every copy shows a small "Powered by Copy That" link in the footer and on the sign-in screen. It is part of the template, not a setting.
+3. Email goes through Resend. Its free plan (about 3,000 emails a month and 100 a day at last check; to verify) is far more than invites need. Sending to anyone requires a domain verified in Resend; without one, or without a key, the admin uses "Copy invite link". SMTP is not planned for v1, but `sendMail` keeps it easy to add.
+4. Admins can promote a member to admin and demote another admin. The last admin cannot be demoted or removed.
 
 ## 6. Milestones
 
 1. H1: cross-origin config (`VITE_CONVEX_URL`, `VITE_CONVEX_SITE_URL`), `vercel.json`, test a manual Vercel + Convex deploy, confirm whether `JWKS` is needed.
-2. H2: `APP_NAME` runtime branding through `authInfo`, title and logo text.
-3. H3: `role` on members, `SIGNUP_MODE=invite`, `invites` table, sign-up hook check, copy-link flow, People sheet (invite, list, revoke, remove).
+2. H2: `APP_NAME` runtime branding through `authInfo`, title and logo text, "Powered by Copy That" footer.
+3. H3: `role` on members, `SIGNUP_MODE=invite`, `invites` table, sign-up hook check, copy-link flow, People sheet (invite, list, revoke, remove, make or remove admin).
 4. H4: email sending with Resend, invite email, resend action.
 5. H5: limits: daily quota, rate limiter, `MAX_MEMBERS`, invite send limit.
 6. H6: Deploy button, `docs/deploy-hosted.md`, README section, `.env.example` and Docker compose updates, PLAN.md edits.
