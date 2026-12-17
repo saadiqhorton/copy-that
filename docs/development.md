@@ -223,13 +223,13 @@ Type check of the whole project:
 npm run typecheck
 ```
 
-End-to-end test. It drives a real browser through 16 steps: sign-up, passphrase, adding and uploading items, a second device, search, download, delete, copy back, lock and unlock, closed sign-up, theme, and passphrase reset. It needs `npm run dev` running and a backend with no owner account yet:
+End-to-end test. It drives a real browser through 24 steps: sign-up, passphrase, adding, pasting, uploading and dropping items, secret text, a multi-chunk file, a second device, search, download, delete, copy back, lock and unlock, Keep unlocked, the Switch link, closed sign-up, the Midnight theme, the phone layout, the idle lock, and passphrase reset. Any page or console error fails the run. It needs `npm run dev` running and a backend with no owner account yet:
 
 ```bash
 BASE=http://localhost:5173 npm run e2e
 ```
 
-On a fresh backend all 16 steps passed here. A second run fails at the first step, because the owner now exists. Reset the data between runs. A failure saves `e2e/out/fail.png`.
+On a fresh backend all 24 steps pass. A second run fails at the first step, because the owner now exists. Reset the data between runs. A failure saves `e2e/out/fail.png`.
 
 ## Resetting dev data
 
