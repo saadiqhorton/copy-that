@@ -39,7 +39,7 @@ Security:
 - Plaintext item content, file names and keys never leave the browser. The server stores only ciphertext. Do not send, store or index anything readable on the server.
 - Never weaken `src/crypto`. Keep AES-256-GCM, the Argon2id parameters (`DEFAULT_KDF`), and the CTB2 file format that binds every chunk to its file. Item meta binds the `fid`, `thid` and `tid` IDs. Changing a format needs a migration plan and a test.
 - Never log secrets, keys, passphrases or plaintext, on the client or the server.
-- Every new Convex function must call `requireUserId` and check that the caller owns the data it touches.
+- Every public Convex function must check the caller and only touch that caller's data: mutations call `requireUserId` (throws when signed out); queries use `authComponent.safeGetAuthUser` and return empty or `null` when signed out (see `items.list`, `vault.get`). Look up documents by the caller's `userId` and check ownership before changing anything (see `items.remove`). Only `auth.authInfo` is intentionally public. Background jobs use `internalMutation` or `internalQuery`, never public functions.
 - Convex mutations are transactional: a throw rolls back everything, including cleanup. A mutation that must keep a cleanup must not throw after it. Return a value instead (see `items.create` returning `{ error }`).
 
 Repo hygiene:
@@ -60,11 +60,9 @@ Repo hygiene:
 
 Two images: `docker/server.Dockerfile` (Convex backend plus this app's functions) and `docker/web.Dockerfile` (built app served by Caddy). `docker/server-entrypoint.sh` starts the backend, maps `.env` settings onto Convex env vars on every start, keeps the auth secret and JWKS in the data volume, then runs `convex deploy`. The first start creates the signing keys with `auth:rotateKeys`.
 
-Rebuild from source:
+Build and run the whole stack from source (needs a `.env`, see docs/development.md). This tags the local builds with the `ghcr.io/...:latest` names from `docker-compose.yml`, replacing any pulled images:
 
 ```bash
-docker build -f docker/server.Dockerfile -t copy-that-server:local .
-docker build -f docker/web.Dockerfile -t copy-that-web:local .
 docker compose up -d --build
 ```
 
