@@ -5,6 +5,9 @@ use the CSS variables rather than hard-coded values.
 
 Mockups: the "Copy That design directions" canvas, boards 5, 5b, 5c, 6 and 6b.
 
+The full visual system (tokens, 18 live components and 11 screens) is the "Copy That Design System"
+artifact: https://claude.ai/artifact/C6hFH3FqGnLs4GpQUvnarh
+
 ## Principles
 
 1. **Content first.** Pasted items are the interface. Chrome stays quiet: hairline borders,
