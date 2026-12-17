@@ -1,5 +1,5 @@
 # Copy That web: the static app, served by Caddy, which also routes /api to the server.
-FROM node:22-bookworm-slim AS build
+FROM --platform=$BUILDPLATFORM node:22-bookworm-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN --mount=type=bind,source=docker/certs,target=/certs \
