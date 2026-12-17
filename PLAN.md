@@ -11,7 +11,8 @@ machine and grab it from any other machine within 24 hours.
 - **Truly private.** End-to-end encrypted: the server stores only ciphertext and can never read
   item contents, file names or text.
 - **Ephemeral.** Every item auto-deletes 24 hours after it is pasted.
-- **Free.** Free hosted version anyone can sign up for, plus a self-hostable version with no limits.
+- **Free.** A self-hostable version with no limits (built first), plus a free hosted version
+  anyone can sign up for.
 
 ## Non-goals (v1)
 
@@ -23,16 +24,24 @@ machine and grab it from any other machine within 24 hours.
 ## Two ways to run it
 
 One codebase, two deployments. Limits and sign-up rules are configuration, not code.
+**Self-hosted is built first**; the hosted version is the same app with stricter settings.
 
-| | Hosted (public) | Self-hosted |
+| | Self-hosted (built first) | Hosted (public) |
 |---|---|---|
-| Frontend | Vercel | Docker container (or Vercel) |
-| Backend | Convex Cloud | Open-source Convex backend in Docker |
-| Sign-up | Open to anyone | Can be closed / allowlist |
-| Login | Google | Google and/or email + password |
-| Max file size | 50 MB | Unlimited by default |
-| Storage per user | 500 MB live at once (≈ per day, since items expire after 24 h) | Unlimited by default |
-| Rate limiting | On | Configurable |
+| Who runs it | Anyone, with one `docker compose up` | Us, as the public instance |
+| Packaging | Docker Compose: web app, open-source Convex backend, Caddy | Vercel + Convex Cloud |
+| Machines | Any: multi-arch images (amd64 and arm64), so a PC, NAS, VPS, Raspberry Pi or Mac | n/a |
+| Who uses it | Just the owner: the first account becomes the owner and sign-up closes | Anyone can sign up |
+| Login | Email + password (and passkeys) out of the box; Google switches on if you add OAuth keys | Google |
+| HTTPS | Caddy gets a free certificate for your domain automatically. Already run a proxy or Cloudflare Tunnel? Turn Caddy off | Vercel |
+| Max file size | Unlimited by default | 50 MB |
+| Storage per user | Unlimited by default (local disk volume) | 500 MB live at once (≈ per day, since items expire after 24 h) |
+| Item lifetime | 24 h by default, configurable | 24 h |
+| Rate limiting | Off by default | On |
+
+Self-hosters never touch Vercel or Convex Cloud: everything runs in their own containers.
+HTTPS isn't optional. Browsers only allow in-browser encryption (Web Crypto) on HTTPS or
+localhost, which is why Caddy is in the box.
 
 Budget for the hosted version: **$0, free tiers only.** If usage outgrows the free tiers,
 cap new sign-ups and point people to self-hosting. (Free-tier numbers for Convex and Vercel to
@@ -41,8 +50,13 @@ be confirmed before launch.)
 ## Tech stack
 
 - **Next.js (App Router) + TypeScript + Tailwind** for the web app.
-- **Convex** for the database, file storage, real-time sync, scheduled cleanup and auth
-  (Convex Auth with the Google provider).
+- **Convex** for the database, file storage, real-time sync and scheduled cleanup. The
+  open-source Convex backend for self-hosting, Convex Cloud for hosted.
+- **Better Auth** (through the `@convex-dev/better-auth` component) for sign-in: email +
+  password, passkeys and Google from one library, each switched on by config. Chosen over Convex
+  Auth because it's more complete. No library removes Google's own setup step (each install
+  needs its own OAuth client and callback URL), so Google stays optional for self-hosters.
+- **Docker Compose + Caddy** for self-hosting.
 - **Web Crypto API** (AES-256-GCM) for encryption, plus **Argon2id** (WASM) for turning the
   passphrase into a key.
 - **@convex-dev/rate-limiter** for rate limiting.
@@ -52,7 +66,8 @@ be confirmed before launch.)
 Google sign-in can't double as an encryption key (Google never gives the app a secret only the
 user knows). So there are two steps:
 
-1. **Link Google, once per device.** Proves who you are, protects the account, cuts down spam
+1. **Sign in, once per device.** Google on the hosted version; email + password or a passkey
+   (or Google, if configured) when self-hosted. Proves who you are and, on hosted, cuts down spam
    accounts. The Convex Auth session is long-lived and refreshes itself, so you don't see Google
    again on that device unless you sign out.
 2. **Unlock with your clipboard passphrase.** Set once, on first use. After that it is the only
@@ -159,19 +174,26 @@ Clean, Apple-inspired design, using original artwork rather than Apple's own ico
 
 ## Milestones
 
-1. **Scaffold.** Next.js + Convex project, Google sign-in, empty clipboard page.
+Self-hosted first. Every milestone runs in Docker Compose from day one, so what we test is what
+self-hosters get.
+
+1. **Scaffold.** Next.js + Convex project, Docker Compose (web, Convex backend, Caddy), Better
+   Auth with email + password, owner-only sign-up, empty clipboard page.
 2. **Encryption.** Passphrase setup and unlock, master key handling, crypto helpers with tests.
 3. **Text items.** Paste text, encrypted list, real-time sync, copy back.
 4. **Files and images.** Upload, chunked encryption, image previews, download.
-5. **Expiry and limits.** Cron cleanup, quotas, rate limiting, config flags.
-6. **Polish.** Empty states, errors, mobile layout, keyboard shortcuts.
-7. **Self-hosting.** Docker Compose with the open-source Convex backend, setup docs.
-8. **Launch.** Deploy to Vercel + Convex, README.
+5. **Expiry and limits.** Cron cleanup, configurable lifetime, quotas and rate limits as config.
+6. **Polish.** Empty states, errors, mobile layout, keyboard shortcuts, passkeys, optional Google.
+7. **Self-host release.** Multi-arch images, `.env.example`, setup guide (domain, HTTPS, backups,
+   updates), tested on amd64 and arm64.
+8. **Hosted.** Google-only sign-in, limits on, deploy to Vercel + Convex Cloud.
 
 ## What's needed from you
 
-- A **Convex** account (free) to create the project deployment.
-- A **Google Cloud OAuth client** (client ID and secret) for Google sign-in.
-- A **Vercel** account connected to this GitHub repo.
+For self-hosting: nothing until you install it. Then a machine with Docker and a domain pointed
+at it (or your own proxy or tunnel).
 
-I can build and test everything locally first; these are needed when it's time to deploy.
+For hosted, later:
+- A **Convex** account (free).
+- A **Google Cloud OAuth client** (client ID and secret).
+- A **Vercel** account connected to this GitHub repo.
