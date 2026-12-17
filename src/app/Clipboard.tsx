@@ -123,10 +123,17 @@ export function Clipboard({ cryptoKey: key, theme, onToggleTheme, onLock }: {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setPaletteOpen((o) => !o); }
       if (e.key === "Escape") { setPaletteOpen(false); setPreviewId(null); setComposeOpen(false); }
+      // Space closes an open preview, except on the preview's own buttons or in a text field.
+      if (e.key === " " && previewId) {
+        const t = e.target as HTMLElement | null;
+        if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable || t.closest(".ct-sheet button"))) return;
+        e.preventDefault();
+        setPreviewId(null);
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [previewId]);
 
   // ---------- using items ----------
   const copyItem = useCallback(async (item: ClipItem) => {

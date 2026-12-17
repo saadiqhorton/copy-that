@@ -7,6 +7,7 @@ All notable changes to Copy That are listed here. The format follows [Keep a Cha
 ### Fixed
 
 - Long text previews now scroll and start at the top.
+- Space now closes the preview, as the hint says.
 
 ## [0.1.0] - 2026-12-17
 
