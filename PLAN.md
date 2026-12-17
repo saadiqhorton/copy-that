@@ -92,6 +92,42 @@ size. Nothing else.
 - **Large files.** Files are encrypted in chunks so a 50 MB file doesn't need to sit in memory
   twice.
 
+## Speed
+
+The goal is for pasting and copying to feel instant, even though everything is encrypted.
+
+- **Optimistic UI.** A pasted item appears in the list immediately, with an upload progress
+  ring, before the server confirms it.
+- **Crypto off the main thread.** Encryption and decryption run in a Web Worker, so the page
+  never stutters, even on a 50 MB file.
+- **Unlock once.** The slow passphrase step (Argon2id) runs only when you unlock. After that,
+  trusted devices keep the master key as a non-extractable `CryptoKey` in IndexedDB, so
+  reopening the app needs no passphrase and no wait.
+- **Thumbnails, not full files.** When a file is pasted, the browser makes a small encrypted
+  thumbnail (images, first page of PDFs) and stores it separately. The list loads only these
+  tiny previews. Full files download and decrypt only when opened or copied.
+- **Live updates over WebSocket.** Convex pushes new items as they arrive, with no polling.
+- **Small, fast pages.** A lean client bundle with code-splitting for heavy parts such as the
+  PDF renderer and Argon2. The target is a Lighthouse performance score of 95 or higher.
+- **Keyboard first.** Paste anywhere on the page with Ctrl/Cmd+V. Arrow keys move through items,
+  Enter copies, Space opens a preview, and Delete removes.
+
+## Look and feel
+
+Clean, Apple-inspired design, using original artwork rather than Apple's own icons or assets.
+
+- **Files as icons.** Each file appears as a large icon in the style of a macOS Finder icon: a
+  real thumbnail for images and PDFs, and a document-style icon showing the file extension for
+  everything else (ZIP, DOCX, and so on). The file name and size sit underneath.
+- **Quick Look-style preview.** Press Space or click an item to open a large preview over a
+  blurred background, with smooth zoom in and out. Images, PDFs, text and video play inline.
+  Other file types show a large icon and file details.
+- **Visual style.** System font stack (SF Pro on Apple devices), generous whitespace, soft
+  rounded corners, subtle shadows, translucent frosted-glass panels, and light and dark modes
+  that follow the system setting.
+- **Motion.** Spring animations as items arrive and leave, with reduced motion respected.
+- **Text items.** Shown as clean cards with a short preview and a one-click Copy button.
+
 ## Abuse protection (hosted)
 
 - Google sign-in required (no anonymous accounts).
