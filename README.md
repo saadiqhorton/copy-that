@@ -1,1 +1,168 @@
-# copy-that
+# Copy That
+
+Copy That is a self-hostable, end-to-end encrypted personal clipboard. Paste text, images or any file on one device and get it on any other device, live.
+
+Items are encrypted in the browser before upload. The key comes from your passphrase using Argon2id, and the cipher is AES-256-GCM. The server only stores ciphertext. It cannot see your content, and it cannot see file names.
+
+Items delete themselves after 24 hours. You can change this with `ITEM_TTL_HOURS`.
+
+## Features
+
+- Paste with ⌘V / Ctrl V anywhere on the page, drag and drop files, use Upload, or create New text.
+- New text has an option to hide secrets until you reveal them.
+- Search with ⌘K / Ctrl K.
+- Quick Look preview, copy back, download and delete.
+- Light and Midnight (dark) themes.
+- Lock button. The app also locks after 30 minutes idle.
+
+## Sign in
+
+Sign in with email and password. The first account becomes the owner. When `SIGNUP_MODE=owner` (the default), sign-up closes after that.
+
+You can also turn on "Continue with Google" by setting `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Create an OAuth client in Google Cloud Console with this redirect URI:
+
+```
+<PUBLIC_URL>/api/auth/callback/google
+```
+
+Replace `<PUBLIC_URL>` with your address, for example `https://clip.example.com/api/auth/callback/google`.
+
+You sign in once per device. After that, the clipboard passphrase is the only thing you type. "Keep unlocked on this device" skips that too.
+
+If you forget your passphrase, you can reset it. A reset deletes current items (at most 24 hours' worth), because nobody can recover them.
+
+## Requirements
+
+- A machine with Docker and Docker Compose. It can be amd64 or arm64: a PC, NAS, VPS, Raspberry Pi 4 or 5, or a Mac.
+- HTTPS for the address you open. Browsers only allow in-browser encryption on HTTPS or on localhost.
+
+## Quick start
+
+Download the compose file and the example settings file:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/saadiqhorton/copy-that/main/docker-compose.yml
+curl -fsSLO https://raw.githubusercontent.com/saadiqhorton/copy-that/main/.env.example
+```
+
+Create your settings file:
+
+```bash
+cp .env.example .env
+```
+
+Edit `.env` and set `PUBLIC_URL` to the HTTPS address you will open Copy That at.
+
+Start it:
+
+```bash
+docker compose up -d
+```
+
+The first start takes a minute. It sets up the database and the signing keys. Open `PUBLIC_URL` in a browser and create your account.
+
+## HTTPS options
+
+Copy That needs an HTTPS address. Pick one of these.
+
+### 1. Cloudflare Tunnel (recommended)
+
+This option needs no open ports.
+
+1. In Cloudflare Zero Trust, create a tunnel.
+2. Add a public hostname, for example `clip.example.com`. Point it at `http://localhost:8080`, or at `http://<host-ip>:PORT` if the tunnel runs on another machine.
+3. In `.env`, set `PUBLIC_URL=https://clip.example.com`.
+
+Cloudflare's free plan limits uploads to 100 MB per request. If you use the free plan, set `MAX_FILE_MB=100` or lower.
+
+### 2. Your own reverse proxy
+
+Use Nginx, Traefik, Caddy or another proxy. Proxy everything, including WebSockets, to the web container's port (`PORT`, default 8080).
+
+### 3. Built-in Caddy HTTPS
+
+The `docker-compose.https.yml` file lets Caddy get an HTTPS certificate itself. This option needs ports 80 and 443 open to the internet and `DOMAIN` set in `.env`.
+
+Download the file:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/saadiqhorton/copy-that/main/docker-compose.https.yml
+```
+
+Start with both files:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.https.yml up -d
+```
+
+### Trying it on one machine
+
+To test on the same machine only, set `PUBLIC_URL=http://localhost:8080`. This works for local testing only. Other devices cannot use encryption over plain HTTP.
+
+## Settings
+
+These are the variables in `.env`. Set them before you start, or change them and run `docker compose up -d` again.
+
+| Variable | Default | What it does |
+| --- | --- | --- |
+| `PUBLIC_URL` | `https://clip.example.com` | The address you open Copy That at. Must be HTTPS, or `http://localhost` for testing. |
+| `PORT` | `8080` | Port the web container listens on, on this machine. Point your tunnel or proxy here. |
+| `SIGNUP_MODE` | `owner` | `owner` allows only the first account (just you). `open` allows anyone who can reach it to sign up. |
+| `ITEM_TTL_HOURS` | `24` | How long items live, in hours. |
+| `MAX_FILE_MB` | `0` | Largest allowed file, in MB. `0` means unlimited. |
+| `MAX_LIVE_MB` | `0` | Total size allowed for items that are still live, in MB. `0` means unlimited. |
+| `GOOGLE_CLIENT_ID` | empty | Google OAuth client ID. Set it with `GOOGLE_CLIENT_SECRET` to turn on "Continue with Google". |
+| `GOOGLE_CLIENT_SECRET` | empty | Google OAuth client secret. |
+| `DOMAIN` | not set | Only for `docker-compose.https.yml`. The domain Caddy gets a certificate for, for example `clip.example.com`. |
+| `COPY_THAT_VERSION` | `latest` | Image tag to run. Read by `docker-compose.yml`. It is not in `.env.example`. |
+
+## Updating
+
+```bash
+docker compose pull && docker compose up -d
+```
+
+## Backup
+
+Your data is in the `data` Docker volume. Items expire anyway, but the volume also holds your account, keys and settings. Back it up if you want to keep your account:
+
+```bash
+docker run --rm -v copy-that_data:/data -v "$PWD":/backup alpine tar czf /backup/copy-that-data.tgz -C /data .
+```
+
+## How it is built
+
+Copy That runs as two containers. Everything runs on one address. There are no outside accounts or services.
+
+- `server` runs the open-source Convex backend and this app's functions. It deploys the functions into itself on every start. Sign-in uses Better Auth.
+- `web` runs Caddy. It serves the app and sends `/api` requests to the server.
+
+## Development
+
+Use Node 22.
+
+Run a local Convex backend with the `ghcr.io/convex/convex-backend` image using `docker run`. See https://docs.convex.dev/self-hosting for the command.
+
+Put `CONVEX_SELF_HOSTED_URL` and `CONVEX_SELF_HOSTED_ADMIN_KEY` in `.env.local`. Then deploy the functions:
+
+```bash
+npx convex deploy
+```
+
+Start the dev server. Vite proxies `/api` to the backend:
+
+```bash
+npm run dev
+```
+
+Run the tests:
+
+```bash
+npm test
+```
+
+## Status
+
+The self-hosted version comes first. A free hosted version is planned.
+
+See [PLAN.md](PLAN.md) and [design/DESIGN.md](design/DESIGN.md).

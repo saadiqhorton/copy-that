@@ -1,0 +1,16 @@
+import { defineConfig } from "vite";
+import react from "@vitejs/plugin-react";
+
+// Dev mirrors production: one origin, with /api routed to the local Convex backend
+// (/api/auth to its HTTP actions port, everything else to its main port).
+export default defineConfig({
+  plugins: [react()],
+  worker: { format: "es" },
+  server: {
+    proxy: {
+      "/api/auth": { target: "http://127.0.0.1:3211", changeOrigin: false },
+      "/api": { target: "http://127.0.0.1:3210", ws: true, changeOrigin: false },
+    },
+  },
+  test: { environment: "node" },
+} as never);

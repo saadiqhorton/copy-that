@@ -1,0 +1,31 @@
+{
+	admin off
+	# Plain HTTP on :80 unless SITE_ADDRESS is a domain (the HTTPS add-on).
+	{$CADDY_GLOBAL_OPTIONS}
+}
+
+{$SITE_ADDRESS::80} {
+	encode zstd gzip
+
+	# Sign-in (Better Auth runs as Convex HTTP actions).
+	handle /api/auth/* {
+		reverse_proxy {$SERVER_HOST:server}:3211
+	}
+	# Convex sync (WebSocket), queries, mutations and encrypted file storage.
+	handle /api/* {
+		reverse_proxy {$SERVER_HOST:server}:3210
+	}
+	handle {
+		root * /srv
+		header /assets/* Cache-Control "public, max-age=31536000, immutable"
+		header {
+			X-Content-Type-Options nosniff
+			Referrer-Policy no-referrer
+			X-Frame-Options DENY
+			Permissions-Policy "camera=(), microphone=(), geolocation=()"
+			Content-Security-Policy "default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self' ws: wss:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+		}
+		try_files {path} /index.html
+		file_server
+	}
+}
