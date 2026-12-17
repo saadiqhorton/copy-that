@@ -29,19 +29,27 @@ One codebase, two deployments. Limits and sign-up rules are configuration, not c
 | | Self-hosted (built first) | Hosted (public) |
 |---|---|---|
 | Who runs it | Anyone, with one `docker compose up` | Us, as the public instance |
-| Packaging | Docker Compose: web app, open-source Convex backend, Caddy | Vercel + Convex Cloud |
+| Packaging | Docker Compose: web app and the open-source Convex backend, no outside accounts | Vercel + Convex Cloud |
 | Machines | Any: multi-arch images (amd64 and arm64), so a PC, NAS, VPS, Raspberry Pi or Mac | n/a |
 | Who uses it | Just the owner: the first account becomes the owner and sign-up closes | Anyone can sign up |
 | Login | Email + password (and passkeys) out of the box; Google switches on if you add OAuth keys | Google |
-| HTTPS | Caddy gets a free certificate for your domain automatically. Already run a proxy or Cloudflare Tunnel? Turn Caddy off | Vercel |
+| HTTPS | Bring your own: a Cloudflare Tunnel (recommended) or any reverse proxy. An optional Caddy add-on gets a certificate for people with open ports | Vercel |
 | Max file size | Unlimited by default | 50 MB |
 | Storage per user | Unlimited by default (local disk volume) | 500 MB live at once (≈ per day, since items expire after 24 h) |
 | Item lifetime | 24 h by default, configurable | 24 h |
 | Rate limiting | Off by default | On |
 
 Self-hosters never touch Vercel or Convex Cloud: everything runs in their own containers.
-HTTPS isn't optional. Browsers only allow in-browser encryption (Web Crypto) on HTTPS or
-localhost, which is why Caddy is in the box.
+HTTPS isn't optional: browsers only allow in-browser encryption (Web Crypto) on HTTPS or
+localhost. A Cloudflare Tunnel provides it with no open ports, which is the setup we test first.
+The aim is a single hostname (the web app forwards to the Convex backend). If that doesn't work
+with Convex's client, the fallback is a second hostname on the same tunnel for the backend.
+
+Why bundle the Convex backend instead of pointing self-hosters at Convex Cloud: to them it's just
+one more container started by the same command. Convex Cloud would mean making an account,
+deploying functions with the CLI and living with free-tier caps, which is more steps, brings
+limits back and sends data (encrypted) off their machine. A separate simpler backend just for
+self-hosting would mean maintaining two backends.
 
 Budget for the hosted version: **$0, free tiers only.** If usage outgrows the free tiers,
 cap new sign-ups and point people to self-hosting. (Free-tier numbers for Convex and Vercel to
@@ -56,7 +64,7 @@ be confirmed before launch.)
   password, passkeys and Google from one library, each switched on by config. Chosen over Convex
   Auth because it's more complete. No library removes Google's own setup step (each install
   needs its own OAuth client and callback URL), so Google stays optional for self-hosters.
-- **Docker Compose + Caddy** for self-hosting.
+- **Docker Compose** for self-hosting, with an optional Caddy add-on for HTTPS.
 - **Web Crypto API** (AES-256-GCM) for encryption, plus **Argon2id** (WASM) for turning the
   passphrase into a key.
 - **@convex-dev/rate-limiter** for rate limiting.
@@ -177,7 +185,7 @@ Clean, Apple-inspired design, using original artwork rather than Apple's own ico
 Self-hosted first. Every milestone runs in Docker Compose from day one, so what we test is what
 self-hosters get.
 
-1. **Scaffold.** Next.js + Convex project, Docker Compose (web, Convex backend, Caddy), Better
+1. **Scaffold.** Next.js + Convex project, Docker Compose (web and Convex backend) behind a Cloudflare Tunnel, Better
    Auth with email + password, owner-only sign-up, empty clipboard page.
 2. **Encryption.** Passphrase setup and unlock, master key handling, crypto helpers with tests.
 3. **Text items.** Paste text, encrypted list, real-time sync, copy back.
