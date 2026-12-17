@@ -18,6 +18,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Docs match the repo
+        run: npm run check:docs
+
       - name: Typecheck
         run: npm run typecheck
 
