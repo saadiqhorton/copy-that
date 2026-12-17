@@ -103,14 +103,19 @@ export async function decryptJSON<T>(key: CryptoKey, b64: string): Promise<T> {
   return JSON.parse(await decryptString(key, b64)) as T;
 }
 
-// ---- blobs (CTB1) ----
+// ---- blobs (CTB2) ----
+// Layout: "CTB2" | chunk size (u32 BE) | random file ID (16 bytes) | chunks of (IV | ciphertext+tag).
+// Each chunk authenticates the whole header plus its index and a last-chunk flag, so chunks
+// can't be reordered, dropped, or spliced in from another file encrypted with the same key.
 const CHUNK = 4 * 1024 * 1024;
 const TAG = 16;
+const HEADER = 24;
 
-function aad(index: number, last: boolean): Uint8Array {
-  const a = new Uint8Array(5);
-  new DataView(a.buffer).setUint32(0, index, false);
-  a[4] = last ? 1 : 0;
+function aad(header: Uint8Array, index: number, last: boolean): Uint8Array {
+  const a = new Uint8Array(HEADER + 5);
+  a.set(header);
+  new DataView(a.buffer).setUint32(HEADER, index, false);
+  a[HEADER + 4] = last ? 1 : 0;
   return a;
 }
 
@@ -119,16 +124,17 @@ export async function encryptBlob(
   data: Blob,
   onProgress?: (fraction: number) => void,
 ): Promise<Blob> {
-  const header = new Uint8Array(8);
-  header.set([0x43, 0x54, 0x42, 0x31]); // "CTB1"
+  const header = new Uint8Array(HEADER);
+  header.set([0x43, 0x54, 0x42, 0x32]); // "CTB2"
   new DataView(header.buffer).setUint32(4, CHUNK, false);
+  header.set(rand(16), 8);
   const parts: BlobPart[] = [header as BufferSource];
   const n = Math.max(1, Math.ceil(data.size / CHUNK));
   for (let i = 0; i < n; i++) {
     const plain = await data.slice(i * CHUNK, (i + 1) * CHUNK).arrayBuffer();
     const iv = rand(12);
     const ct = await subtle().encrypt(
-      { name: "AES-GCM", iv, additionalData: aad(i, i === n - 1) as BufferSource },
+      { name: "AES-GCM", iv, additionalData: aad(header, i, i === n - 1) as BufferSource },
       key,
       plain,
     );
@@ -144,29 +150,29 @@ export async function decryptBlob(
   type?: string,
   onProgress?: (fraction: number) => void,
 ): Promise<Blob> {
-  const header = new Uint8Array(await data.slice(0, 8).arrayBuffer());
-  if (header.length < 8 || String.fromCharCode(...header.subarray(0, 4)) !== "CTB1") {
+  const header = new Uint8Array(await data.slice(0, HEADER).arrayBuffer());
+  if (header.length < HEADER || String.fromCharCode(...header.subarray(0, 4)) !== "CTB2") {
     throw new Error("Corrupted file");
   }
   const chunk = new DataView(header.buffer).getUint32(4, false);
   if (chunk === 0) throw new Error("Corrupted file");
   const stride = 12 + chunk + TAG;
-  const total = data.size - 8;
+  const total = data.size - HEADER;
   if (total < 12 + TAG) throw new Error("Corrupted file");
   const n = Math.ceil(total / stride);
   const parts: BlobPart[] = [];
   for (let i = 0; i < n; i++) {
     const last = i === n - 1;
-    const buf = new Uint8Array(await data.slice(8 + i * stride, 8 + (i + 1) * stride).arrayBuffer());
+    const buf = new Uint8Array(await data.slice(HEADER + i * stride, HEADER + (i + 1) * stride).arrayBuffer());
     try {
       const pt = await subtle().decrypt(
-        { name: "AES-GCM", iv: buf.slice(0, 12), additionalData: aad(i, last) as BufferSource },
+        { name: "AES-GCM", iv: buf.slice(0, 12), additionalData: aad(header, i, last) as BufferSource },
         key,
         buf.slice(12) as BufferSource,
       );
       parts.push(pt);
     } catch {
-      // Wrong flag on the final chunk (truncation) or tampering both land here.
+      // Tampering, truncation (wrong last flag) or a chunk from another file all land here.
       throw new Error("Corrupted file");
     }
     onProgress?.((i + 1) / n);

@@ -56,8 +56,22 @@ describe("blobs", () => {
     bad[5000] ^= 1;
     await expect(decryptBlob(key, new Blob([bad]))).rejects.toThrow();
     const stride = 12 + 4 * MiB + 16;
-    const dropped = encd.slice(0, 8 + 2 * stride); // last chunk removed
+    const head = encd.length - 9 * MiB - 3 * 28;
+    const dropped = encd.slice(0, head + 2 * stride); // last chunk removed
     await expect(decryptBlob(key, new Blob([dropped]))).rejects.toThrow("Corrupted file");
+  });
+  it("rejects chunks spliced in from another file", async () => {
+    const { key } = await createVault("pw", kdf);
+    const n = 4 * MiB + 1;
+    const a = await bufOf(await encryptBlob(key, new Blob([bytes(n)])));
+    const b = await bufOf(await encryptBlob(key, new Blob([bytes(n).map((x) => x ^ 0xff)])));
+    const head = a.length - n - 2 * 28;
+    const stride = 12 + 4 * MiB + 16;
+    // A's header and first chunk, B's final chunk: same key, same positions.
+    const mixed = new Uint8Array(a.length);
+    mixed.set(a.subarray(0, head + stride));
+    mixed.set(b.subarray(head + stride), head + stride);
+    await expect(decryptBlob(key, new Blob([mixed]))).rejects.toThrow("Corrupted file");
   });
 });
 
