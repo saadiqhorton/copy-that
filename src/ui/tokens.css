@@ -1,0 +1,142 @@
+/*
+ * Copy That design tokens: the "Hybrid" direction.
+ * Light theme by default; dark ("Midnight") follows the system setting
+ * or can be forced with <html data-theme="dark">.
+ */
+
+:root {
+  /* Type */
+  --font-sans: "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Spacing (4px base) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+
+  /* Radii */
+  --radius-keycap: 6px;
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-card: 16px;
+  --radius-palette: 18px;
+  --radius-sheet: 20px;
+  --radius-pill: 999px;
+
+  /* Layout */
+  --page-max: 1120px;
+  --palette-width: 700px;
+  --sheet-width: 720px;
+  --page-pad-y: 20px;
+  --page-pad-x: 32px;
+  --grid-col: 230px;
+  --grid-gap: 16px;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --dur-fast: 150ms;
+  --dur-base: 200ms;
+  --dur-overlay: 220ms;
+
+  /* File-type colours (the band on document icons) */
+  --file-pdf: #e5484d;
+  --file-doc: #2b6cd6;
+  --file-sheet: #1f9d55;
+  --file-slides: #e0702e;
+  --file-video: #7c5cd6;
+  --file-audio: #d6409f;
+  --file-code: #0e9384;
+  --file-archive: #6b7280;
+  --file-other: #6b7280;
+}
+
+/* Light theme */
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #fcfdfe;
+  --surface: #ffffff;
+  --tile: #f3f5f8;
+  --footer: #f7f8fa;
+  --text: #1a1c1e;
+  --muted: #5c5f63;
+  --border: rgba(26, 28, 30, 0.09);
+  --accent: #2e6de9;
+  --accent-hover: #1f55c4;
+  --on-accent: #ffffff;
+  --accent-soft: rgba(46, 109, 233, 0.10);
+  --accent-ring: rgba(46, 109, 233, 0.25);
+  --success: #1c6b3c;
+  --success-bg: #eaf7ef;
+  --warning: #b4541b;
+  --danger: #d93636;
+  --scrim: rgba(240, 242, 246, 0.55);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-palette: 0 0 0 4px rgba(46, 109, 233, 0.06), 0 30px 80px rgba(30, 40, 70, 0.22);
+  --shadow-sheet: 0 40px 100px rgba(0, 0, 0, 0.35);
+}
+
+/* Dark theme ("Midnight") */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #07080a;
+    --surface: #0c0d10;
+    --tile: #15161a;
+    --footer: #0a0b0d;
+    --text: #ffffff;
+    --muted: #9c9c9d;
+    --border: #25262a;
+    --accent: #8b9dff;
+    --accent-hover: #a9b6ff;
+    --on-accent: #07080a;
+    --accent-soft: rgba(139, 157, 255, 0.12);
+    --accent-ring: rgba(139, 157, 255, 0.28);
+    --success: #7ee2a8;
+    --success-bg: rgba(126, 226, 168, 0.10);
+    --warning: #f5a524;
+    --danger: #ff6b6b;
+    --scrim: rgba(0, 0, 0, 0.55);
+    --shadow-card: none;
+    --shadow-palette: 0 0 0 4px rgba(139, 157, 255, 0.08), 0 30px 80px rgba(0, 0, 0, 0.7);
+    --shadow-sheet: 0 40px 100px rgba(0, 0, 0, 0.6);
+  }
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #07080a;
+  --surface: #0c0d10;
+  --tile: #15161a;
+  --footer: #0a0b0d;
+  --text: #ffffff;
+  --muted: #9c9c9d;
+  --border: #25262a;
+  --accent: #8b9dff;
+  --accent-hover: #a9b6ff;
+  --on-accent: #07080a;
+  --accent-soft: rgba(139, 157, 255, 0.12);
+  --accent-ring: rgba(139, 157, 255, 0.28);
+  --success: #7ee2a8;
+  --success-bg: rgba(126, 226, 168, 0.10);
+  --warning: #f5a524;
+  --danger: #ff6b6b;
+  --scrim: rgba(0, 0, 0, 0.55);
+  --shadow-card: none;
+  --shadow-palette: 0 0 0 4px rgba(139, 157, 255, 0.08), 0 30px 80px rgba(0, 0, 0, 0.7);
+  --shadow-sheet: 0 40px 100px rgba(0, 0, 0, 0.6);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast: 0ms;
+    --dur-base: 0ms;
+    --dur-overlay: 0ms;
+  }
+}

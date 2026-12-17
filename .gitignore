@@ -1,0 +1,8 @@
+node_modules
+dist
+.env
+.env.local
+*.log
+docker/certs/*.crt
+e2e/out/
+*.tsbuildinfo

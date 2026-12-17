@@ -1,0 +1,15 @@
+# Optional: let Caddy get an HTTPS certificate itself (needs ports 80 and 443 open to the internet).
+# Not needed behind a Cloudflare Tunnel or your own reverse proxy.
+# Use with: docker compose -f docker-compose.yml -f docker-compose.https.yml up -d
+services:
+  web:
+    environment:
+      SITE_ADDRESS: ${DOMAIN:?Set DOMAIN in .env, e.g. clip.example.com}
+    ports: !override
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy:/data
+
+volumes:
+  caddy:

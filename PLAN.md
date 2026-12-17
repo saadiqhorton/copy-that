@@ -57,7 +57,8 @@ be confirmed before launch.)
 
 ## Tech stack
 
-- **Next.js (App Router) + TypeScript + Tailwind** for the web app.
+- **Vite + React + TypeScript** for the web app: a static single-page app, so self-hosting needs
+  no Node server, just Caddy serving files. Plain CSS from the design system (no Tailwind).
 - **Convex** for the database, file storage, real-time sync and scheduled cleanup. The
   open-source Convex backend for self-hosting, Convex Cloud for hosted.
 - **Better Auth** (through the `@convex-dev/better-auth` component) for sign-in: email +
@@ -67,7 +68,11 @@ be confirmed before launch.)
 - **Docker Compose** for self-hosting, with an optional Caddy add-on for HTTPS.
 - **Web Crypto API** (AES-256-GCM) for encryption, plus **Argon2id** (WASM) for turning the
   passphrase into a key.
-- **@convex-dev/rate-limiter** for rate limiting.
+- **@convex-dev/rate-limiter** for rate limiting (hosted milestone; self-hosted has no limits by
+  default).
+- **One address for everything.** Caddy sends `/api/auth/*` to Convex HTTP actions and other
+  `/api/*` to the Convex sync API. Sign-in tokens are checked against a fixed key set (JWKS) that
+  the server creates on first start, so the backend never has to call its own public URL.
 
 ## Login and encryption
 
@@ -185,7 +190,7 @@ Clean, Apple-inspired design, using original artwork rather than Apple's own ico
 Self-hosted first. Every milestone runs in Docker Compose from day one, so what we test is what
 self-hosters get.
 
-1. **Scaffold.** Next.js + Convex project, Docker Compose (web and Convex backend) behind a Cloudflare Tunnel, Better
+1. **Scaffold.** Vite + Convex project, Docker Compose (web and Convex backend) behind a Cloudflare Tunnel, Better
    Auth with email + password, owner-only sign-up, empty clipboard page.
 2. **Encryption.** Passphrase setup and unlock, master key handling, crypto helpers with tests.
 3. **Text items.** Paste text, encrypted list, real-time sync, copy back.
@@ -195,6 +200,15 @@ self-hosters get.
 7. **Self-host release.** Multi-arch images, `.env.example`, setup guide (domain, HTTPS, backups,
    updates), tested on amd64 and arm64.
 8. **Hosted.** Google-only sign-in, limits on, deploy to Vercel + Convex Cloud.
+
+### Status
+
+- Milestones 1 to 7 are built and pass an end-to-end browser test (`e2e/flow.cjs`) against the
+  Docker stack: sign-up, passphrase, text, paste, uploads, live sync to a second device, search,
+  Quick Look, download, delete, lock and unlock, sign-up closed, dark theme. A 120 MB file
+  round-trips byte for byte. The database holds only ciphertext.
+- Not done yet: passkeys; rate limiting (hosted only); a test run on a real arm64 machine (the CI
+  workflow builds arm64 images but they have only been run on amd64 so far).
 
 ## What's needed from you
 
