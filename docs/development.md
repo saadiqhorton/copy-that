@@ -223,13 +223,13 @@ Type check of the whole project:
 npm run typecheck
 ```
 
-End-to-end test. It drives a real browser through 16 steps: sign-up, passphrase, adding and uploading items, a second device, search, download, delete, copy back, lock and unlock, closed sign-up, theme, and passphrase reset. It needs `npm run dev` running and a backend with no owner account yet:
+End-to-end test. It drives a real browser through 24 steps: sign-up, passphrase, adding, pasting, uploading and dropping items, secret text, a multi-chunk file, a second device, search, download, delete, copy back, lock and unlock, Keep unlocked, the Switch link, closed sign-up, the Midnight theme, the phone layout, the idle lock, and passphrase reset. Any page or console error fails the run. It needs `npm run dev` running and a backend with no owner account yet:
 
 ```bash
 BASE=http://localhost:5173 npm run e2e
 ```
 
-On a fresh backend all 16 steps passed here. A second run fails at the first step, because the owner now exists. Reset the data between runs. A failure saves `e2e/out/fail.png`.
+On a fresh backend all 24 steps pass. A second run fails at the first step, because the owner now exists. Reset the data between runs. A failure saves `e2e/out/fail.png`.
 
 ## Resetting dev data
 
@@ -271,7 +271,7 @@ Both images build, and the full stack built from them passes the e2e test (`BASE
 
 ## CI and image publishing
 
-`.github/workflows/ci.yml` runs on every push and pull request. It runs `npm ci`, `tsc --noEmit`, `npm test` and `vite build` on Node 22. It does not run e2e, and it does not check that `convex/_generated` is up to date. Do both yourself.
+`.github/workflows/ci.yml` runs on every push and pull request. The `check` job runs `npm ci`, `npm run check:docs`, `npm run typecheck`, `npm test` and `vite build` on Node 22. The `e2e` job builds the Docker stack from source, waits for the server to be healthy, and runs `npm run e2e` against it; on failure it uploads `e2e/out/` and the compose logs. The e2e test fails on any page or console error, even when every step passes. CI does not check that `convex/_generated` is up to date. Do that yourself.
 
 `.github/workflows/images.yml` runs on pushes to `main`, on tags that start with `v`, and by hand. It builds the server and web images for amd64 and arm64 and pushes them to `ghcr.io/<owner>/copy-that-server` and `ghcr.io/<owner>/copy-that-web`. Tags are `latest` (from `main` only), the version and major.minor (from `v*` tags), and the commit SHA.
 

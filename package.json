@@ -9,7 +9,8 @@
     "typecheck": "tsc -b",
     "test": "vitest run",
     "convex:deploy": "convex deploy",
-    "e2e": "node e2e/flow.cjs"
+    "e2e": "node e2e/flow.cjs",
+    "check:docs": "node scripts/check-docs.mjs"
   },
   "dependencies": {
     "@convex-dev/better-auth": "^0.13.1",

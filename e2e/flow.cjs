@@ -17,6 +17,33 @@ const BASE = process.env.BASE || 'http://localhost:5173';
   const step = async (name, fn) => { try { await fn(); console.log('ok  ', name); } catch (e) { console.log('FAIL', name, '-', e.message.split('\n')[0]); await page.screenshot({ path: path.join(OUT, 'fail.png') }); throw e; } };
   const email = 'owner@example.com', password = 'correct-horse-1', pass = 'my clipboard passphrase';
 
+  // New contexts get the same page/console error watch as the main page, so errors there fail the run too.
+  const watch = (p) => {
+    p.on('pageerror', e => errs.push('pageerror: ' + e.message));
+    p.on('console', m => { if (m.type() === 'error') errs.push('console: ' + m.text()); });
+  };
+  const newPage = async (opts = {}) => {
+    const c = await browser.newContext(opts);
+    c.on('page', watch);
+    return { c, p: await c.newPage() };
+  };
+  // Fresh sign-in through the UI (own session, so signing out here never touches the main page's session).
+  const signInUI = async (p) => {
+    await p.goto(BASE);
+    await p.getByRole('heading', { name: 'Your clipboard, everywhere' }).waitFor({ timeout: 15000 });
+    await p.getByLabel('Email').fill(email);
+    await p.getByLabel('Password').fill(password);
+    await p.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await p.getByRole('heading', { name: 'Welcome back' }).waitFor({ timeout: 15000 });
+  };
+  const unlockUI = async (p, keep = false) => {
+    await p.getByLabel('Passphrase').fill(pass);
+    if (keep) await p.getByLabel('Keep unlocked on this device').check();
+    await p.getByRole('button', { name: 'Unlock' }).click();
+    await p.getByRole('button', { name: 'New text' }).first().waitFor({ timeout: 30000 });
+  };
+  const sha256 = (b) => require('crypto').createHash('sha256').update(b).digest('hex');
+
   await step('sign-up screen shown for first visit', async () => {
     await page.goto(BASE);
     await page.getByRole('heading', { name: 'Set up your clipboard' }).waitFor({ timeout: 15000 });
@@ -102,6 +129,53 @@ const BASE = process.env.BASE || 'http://localhost:5173';
     if (t !== 'pasted hello world') throw new Error('clipboard has ' + t);
     await page.keyboard.press('Escape');
   });
+  await step('secret text is hidden, reveals and copies back', async () => {
+    const secret = 'S3cret-token-9f2a\nline two';
+    await page.getByRole('button', { name: 'New text' }).first().click();
+    await page.getByPlaceholder('Type or paste text').fill(secret);
+    await page.getByLabel('Hide until revealed').check();
+    await page.getByRole('button', { name: 'Save' }).click();
+    const card = page.getByRole('button', { name: 'Preview Secret text' });
+    await card.waitFor({ timeout: 10000 });
+    await card.getByText('Hidden until you reveal it').waitFor();
+    if (await page.getByText('S3cret-token-9f2a').count()) throw new Error('secret shown in the list');
+    await card.click();
+    const dlg = page.getByRole('dialog', { name: /Preview/ });
+    await dlg.waitFor({ timeout: 5000 });
+    if (await dlg.getByText('S3cret-token-9f2a').count()) throw new Error('secret shown before Reveal');
+    await page.getByRole('button', { name: 'Reveal' }).click(); // sits just below the dialog
+    await dlg.getByText('S3cret-token-9f2a').waitFor({ timeout: 5000 });
+    await dlg.getByRole('button', { name: 'Copy text' }).click();
+    const t = await page.evaluate(() => navigator.clipboard.readText());
+    if (t !== secret) throw new Error('clipboard has ' + JSON.stringify(t));
+    await page.keyboard.press('Escape');
+  });
+  await step('drag and drop a file onto the page', async () => {
+    await page.evaluate(() => {
+      const dt = new DataTransfer();
+      dt.items.add(new File(['dropped file contents'], 'dropped-note.txt', { type: 'text/plain' }));
+      window.dispatchEvent(new DragEvent('dragover', { dataTransfer: dt, bubbles: true, cancelable: true }));
+      window.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+    });
+    await page.getByText('dropped-note.txt').first().waitFor({ timeout: 15000 });
+  });
+  await step('multi-chunk file uploads and downloads byte for byte', async () => {
+    const big = require('crypto').randomBytes(9 * 1024 * 1024); // CTB2 chunk is 4 MiB, so this is three chunks
+    await page.setInputFiles('input[type=file]', [{ name: 'big-random.bin', mimeType: 'application/octet-stream', buffer: big }]);
+    await page.getByText('big-random.bin').first().waitFor({ timeout: 60000 });
+    await page.waitForFunction(() => !document.body.innerText.includes('Encrypting and uploading'), null, { timeout: 60000 });
+    await page.keyboard.press('Control+k');
+    await page.getByPlaceholder(/Search/).fill('big-random');
+    await page.getByText('big-random.bin').last().click();
+    const dlg = page.getByRole('dialog', { name: /Preview/ });
+    await dlg.waitFor({ timeout: 5000 });
+    const dl = page.waitForEvent('download');
+    await dlg.getByRole('button', { name: 'Download' }).click();
+    const d = await dl; const got = fs.readFileSync(await d.path());
+    if (got.length !== big.length) throw new Error('size ' + got.length + ' != ' + big.length);
+    if (sha256(got) !== sha256(big)) throw new Error('downloaded bytes differ from the upload');
+    await page.keyboard.press('Escape');
+  });
   await step('session stays signed in', async () => {
     const html = await page.evaluate(async () => (await fetch('/api/auth/get-session')).status);
     if (html !== 200) throw new Error('session ' + html);
@@ -123,9 +197,97 @@ const BASE = process.env.BASE || 'http://localhost:5173';
     await c3.close();
   });
   await step('Midnight theme toggle', async () => {
+    const read = () => page.evaluate(() => ({ theme: document.documentElement.dataset.theme, bg: getComputedStyle(document.body).backgroundColor, stored: localStorage.getItem('copy-that-theme') }));
+    const before = await read();
     await page.getByRole('button', { name: 'Switch light or dark' }).click();
     await page.waitForTimeout(300);
+    const after = await read();
+    if (after.theme !== 'dark' || after.stored !== 'dark') throw new Error('theme not applied: ' + JSON.stringify(after));
+    if (before.theme === after.theme || before.bg === after.bg) throw new Error('theme did not change the page: ' + JSON.stringify({ before, after }));
     await page.screenshot({ path: path.join(OUT, '5-dark.png') });
+  });
+  await step('Midnight clipboard, Quick Look and unlock screens', async () => {
+    const dark = async () => { if (await page.evaluate(() => document.documentElement.dataset.theme) !== 'dark') throw new Error('not dark'); };
+    await dark();
+    await page.screenshot({ path: path.join(OUT, '6-dark-clipboard.png') });
+    await page.getByText('pasted hello world').first().click();
+    await page.getByRole('dialog', { name: /Preview/ }).waitFor({ timeout: 5000 });
+    await dark();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: path.join(OUT, '7-dark-quicklook.png') });
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Lock clipboard' }).click();
+    await page.getByRole('heading', { name: 'Welcome back' }).waitFor({ timeout: 5000 });
+    await dark();
+    await page.screenshot({ path: path.join(OUT, '8-dark-unlock.png') });
+    await page.getByLabel('Passphrase').fill(pass);
+    await page.getByRole('button', { name: 'Unlock' }).click();
+    await page.getByText('pasted hello world').first().waitFor({ timeout: 15000 });
+  });
+  await step('switch link on the unlock screen goes to sign-in', async () => {
+    const { c, p } = await newPage({ viewport: { width: 1280, height: 860 } });
+    await signInUI(p);
+    await p.getByRole('button', { name: 'Switch' }).click();
+    await p.getByRole('heading', { name: 'Your clipboard, everywhere' }).waitFor({ timeout: 15000 });
+    await p.getByLabel('Email').waitFor();
+    await c.close();
+  });
+  await step('keep unlocked survives a reload until Lock is pressed', async () => {
+    const { c, p } = await newPage({ viewport: { width: 1280, height: 860 } });
+    await signInUI(p);
+    await unlockUI(p, true);
+    await p.reload();
+    await p.getByRole('button', { name: 'New text' }).first().waitFor({ timeout: 30000 });
+    if (await p.getByRole('heading', { name: 'Welcome back' }).count()) throw new Error('asked for the passphrase after reload');
+    await p.getByRole('button', { name: 'Lock clipboard' }).click();
+    await p.getByRole('heading', { name: 'Welcome back' }).waitFor({ timeout: 5000 });
+    await p.reload();
+    await p.getByRole('heading', { name: 'Welcome back' }).waitFor({ timeout: 15000 });
+    if (await p.getByRole('button', { name: 'New text' }).count()) throw new Error('clipboard opened after Lock + reload');
+    await c.close();
+  });
+  await step('phone layout: list and add controls work, no horizontal scroll', async () => {
+    const { c, p } = await newPage({ ...require('playwright').devices['iPhone 13'] });
+    await signInUI(p);
+    await p.screenshot({ path: path.join(OUT, '9-phone-unlock.png') });
+    await unlockUI(p);
+    const noScroll = async (where) => {
+      const m = await p.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth }));
+      if (m.sw > m.iw) throw new Error('horizontal scroll ' + where + ': ' + m.sw + ' > ' + m.iw);
+    };
+    const inView = async (loc, what) => {
+      const b = await loc.boundingBox();
+      const iw = await p.evaluate(() => window.innerWidth);
+      if (!b || b.x < 0 || b.x + b.width > iw) throw new Error(what + ' is outside the viewport: ' + JSON.stringify(b));
+    };
+    await p.getByText('pasted hello world').first().waitFor({ timeout: 15000 });
+    await noScroll('with items');
+    await inView(p.getByRole('button', { name: 'New text' }).first(), 'New text');
+    await inView(p.getByRole('button', { name: 'Upload' }).first(), 'Upload');
+    await p.screenshot({ path: path.join(OUT, '10-phone-clipboard.png') });
+    await p.getByRole('button', { name: 'New text' }).first().tap();
+    await p.getByPlaceholder('Type or paste text').fill('added from a phone');
+    await noScroll('in the composer');
+    await p.screenshot({ path: path.join(OUT, '11-phone-compose.png') });
+    await p.getByRole('button', { name: 'Save' }).tap();
+    await p.getByText('added from a phone').first().waitFor({ timeout: 10000 });
+    await p.getByText('pasted hello world').first().tap();
+    await p.getByRole('dialog', { name: /Preview/ }).waitFor({ timeout: 5000 });
+    await noScroll('in Quick Look');
+    await p.screenshot({ path: path.join(OUT, '12-phone-quicklook.png') });
+    await p.keyboard.press('Escape');
+    await noScroll('after adding');
+    await c.close();
+  });
+  await step('idle lock after 30 minutes', async () => {
+    const { c, p } = await newPage({ viewport: { width: 1280, height: 860 } });
+    await p.clock.install();
+    await signInUI(p);
+    await unlockUI(p);
+    await p.clock.fastForward('31:00');
+    await p.getByRole('heading', { name: 'Welcome back' }).waitFor({ timeout: 15000 });
+    if (await p.getByRole('button', { name: 'New text' }).count()) throw new Error('clipboard still open after idle');
+    await c.close();
   });
   await step('passphrase reset on another device locks this one', async () => {
     const ctxB = await browser.newContext({ storageState: await ctx.storageState() });
@@ -145,6 +307,12 @@ const BASE = process.env.BASE || 'http://localhost:5173';
     await page.getByRole('button', { name: 'New text' }).first().waitFor({ timeout: 15000 });
     await ctxB.close();
   });
-  console.log(errs.length ? 'ERRORS:\n' + [...new Set(errs)].join('\n') : 'no page errors');
   await browser.close();
+  // A page or console error fails the run even when every step passed: a blocked font, a CSP
+  // violation or a crypto error in the browser is a real bug.
+  if (errs.length) {
+    console.log('FAIL page errors:\n' + [...new Set(errs)].join('\n'));
+    process.exit(1);
+  }
+  console.log('no page errors');
 })().catch(() => process.exit(1));
