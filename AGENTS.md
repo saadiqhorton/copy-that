@@ -23,6 +23,7 @@ Needs Node 22, npm and Docker.
 - `npm run check:docs`: check that commands, paths and ports named in the docs match the repo.
 - `npm run check:e2e-touched` requires changes to `e2e/flow.cjs` for changes under `src/app`, `src/ui`, `src/lib` or in `index.html`. For changes a browser cannot observe, add a commit message line such as `E2E-Exempt: internal rename`. Give at least 10 characters of explanation. CI compares pull requests with their target, pushes to main with the previous revision, and feature branches with main.
 - Explore and bug bash use the `e2e` tool (`e2e.config.ts`, `tests/`), not `e2e/flow.cjs`. Read `.agents/skills/e2e/SKILL.md` before writing or running one. It is not a merge gate; `npm run verify:ui` is.
+- `npm run check:e2e-steps` checks how `e2e/flow.cjs` is written: unique step names, downloads only through `downloadAfter()`, Reveal and Hide only through `previewAction()`.
 - `npm run check:changelog` requires a change to `CHANGELOG.md` for changes under `src/` (except tests), `convex/` (except `_generated/`) or in `index.html`. For changes nobody using the app can see, add a commit message line such as `Changelog-Exempt: internal rename` (at least 10 characters). Same base rules as `check:e2e-touched`.
 - `npm run check:convex`: every public Convex query, mutation and action calls `requireUserId` or `authComponent.safeGetAuthUser`, and `convex/_generated/api.d.ts` lists every module in `convex/`. An exception goes in `PUBLIC_WITHOUT_CALLER_CHECK` in `scripts/check-convex.mjs` with a reason, an expiry date and the human who approved it.
 - `npm run verify`: all the static checks above, in one command.
@@ -82,6 +83,8 @@ When a rule is broken and nothing catches it, add a check, then add the row here
 | The real app works end to end in a browser, with no page or console errors | `npm run e2e`, which fails on any page error (CI, on the Docker stack) |
 | Dependencies are installed before any check runs, so a missing install never looks like a failing check | `scripts/ensure-deps.mjs`, run by the `pre` script of `dev`, `build`, `typecheck`, `test` and `e2e` |
 | The browser test can be run with one command, with no Docker daemon, backend or dev server set up by hand | `npm run verify:ui` (`scripts/verify-ui.sh` starts `dockerd`, Chromium, a fresh backend and Vite) |
+| `e2e/flow.cjs` steps have unique names, wait for downloads only through `downloadAfter()` and reach the preview's action buttons only through `previewAction()` | `npm run check:e2e-steps` |
+| A failed e2e step leaves `e2e/out/fail.png` even when a stray promise rejects | `unhandledRejection` handler in `e2e/flow.cjs` (exercised only by a real failure) |
 | A UI change comes with a browser test step | `npm run check:e2e-touched` (CI), unless a commit says `E2E-Exempt: <reason of at least 10 characters>` |
 | Every key hint the UI shows (`Esc`, `Space`, `Ctrl K`, ...) is pressed in the live app and does what it says | e2e steps "key hints on screen do what they say" and "every key hint on screen was pressed by a step above" |
 | Every screen works in light and Midnight, on desktop and phone: theme applied, no horizontal scroll, readable text | e2e step "every screen in light and Midnight, on desktop and phone" |
