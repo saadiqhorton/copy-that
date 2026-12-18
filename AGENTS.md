@@ -46,10 +46,11 @@ Before `dev`, `build`, `typecheck`, `test` and `e2e`, `scripts/ensure-deps.mjs` 
 - `src/app/`: screens (`App.tsx`, `AuthScreens.tsx`, `Clipboard.tsx`, `useItems.ts`).
 - `src/crypto/`: all encryption (`index.ts`, `kdf.ts`, `argon2.worker.ts`) and its tests (`crypto.test.ts`).
 - `src/lib/`: auth client, formatting, theme. `src/ui/`: shared components and design tokens (`tokens.css`).
-- `convex/`: `schema.ts`, `auth.ts`, `auth.config.ts`, `http.ts`, `items.ts`, `vault.ts`, `crons.ts`, `lib/auth.ts` (`requireUserId`), `lib/config.ts` (instance settings), `_generated/` (committed).
-- `docker/`: `server.Dockerfile`, `web.Dockerfile`, `Caddyfile`, `server-entrypoint.sh`, `bootstrap-jwks.mjs`.
-- `scripts/`: `dev-backend.sh`, `verify-ui.sh`, `ensure-deps.mjs`, the `check-*.mjs` checks (`lib/branch-changes.mjs` is their shared base logic), `e2e-tool.sh` and `explore.sh` (the `e2e` tool, see above).
-- `e2e/flow.cjs` (the merge-gate browser test), `tests/` and `e2e.config.ts`, `e2e.bugbash.config.ts` (the `e2e` tool: regression tests and explore), `.agents/skills/e2e/` (its agent skill), `design/` (notes and tokens), `PLAN.md` (product plan), `CHANGELOG.md`.
+- `convex/`: `schema.ts`, `auth.ts`, `auth.config.ts`, `convex.config.ts`, `http.ts`, `items.ts`, `vault.ts`, `crons.ts`, `lib/auth.ts` (`requireUserId`), `lib/config.ts` (instance settings), `_generated/` (committed).
+- `docker/`: `server.Dockerfile`, `web.Dockerfile`, `Caddyfile`, `server-entrypoint.sh`, `bootstrap-jwks.mjs`, `certs/` (optional proxy CA, git-ignored `.crt` files).
+- `scripts/`: `dev-backend.sh` (dev backend), `verify-ui.sh` (`verify:ui`), `explore.sh` (`explore`), `e2e-tool.sh` (`e2e:tool`), `ensure-deps.mjs`, the `check-*.mjs` checks (`lib/branch-changes.mjs` is their shared base logic).
+- `e2e/flow.cjs` (the merge-gate browser test), `tests/` and `e2e.config.ts`, `e2e.bugbash.config.ts` (the `e2e` tool: regression tests and explore), `.agents/skills/e2e/` (its agent skill).
+- `design/` (notes and tokens), `docs/` (development guide, hosted plan), `PLAN.md` (product plan), `CHANGELOG.md`.
 
 ## Hard rules
 

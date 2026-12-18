@@ -62,7 +62,8 @@ be confirmed before launch.)
 - **Convex** for the database, file storage, real-time sync and scheduled cleanup. The
   open-source Convex backend for self-hosting, Convex Cloud for hosted.
 - **Better Auth** (through the `@convex-dev/better-auth` component) for sign-in: email +
-  password, passkeys and Google from one library, each switched on by config. Chosen over Convex
+  password, passkeys and Google from one library, each switched on by config (passkeys are not built
+  yet, see Status). Chosen over Convex
   Auth because it's more complete. No library removes Google's own setup step (each install
   needs its own OAuth client and callback URL), so Google stays optional for self-hosters.
 - **Docker Compose** for self-hosting, with an optional Caddy add-on for HTTPS.
@@ -81,7 +82,7 @@ user knows). So there are two steps:
 
 1. **Sign in, once per device.** Google on the hosted version; email + password
    (or Google, if configured) when self-hosted. Proves who you are and, on hosted, cuts down spam
-   accounts. The Better Auth session is long-lived and refreshes itself, so you don't see Google
+   accounts. The Better Auth session is long-lived and refreshes itself, so you don't sign in
    again on that device unless you sign out.
 2. **Unlock with your clipboard passphrase.** Set once, on first use. After that it is the only
    thing you type: every return visit opens on a "Welcome back" screen with your linked account,
@@ -92,15 +93,15 @@ Day to day:
 
 | Situation | What you do |
 | --- | --- |
-| First time ever | Google, then create a passphrase |
-| New device | Google once, then the passphrase |
+| First time ever | Sign in, then create a passphrase |
+| New device | Sign in once, then the passphrase |
 | Coming back, or after locking | Passphrase only |
 | "Keep unlocked on this device" ticked | Nothing: it opens unlocked |
 
 The clipboard locks when you press Lock in the header, after 30 minutes idle, or when the tab
-closes (unless kept unlocked). Locking forgets the decrypted key but keeps the Google session, so
-unlocking is passphrase only. The passphrase can't replace Google on a new device: it never
-leaves the browser, so the server needs the Google link to know whose encrypted items to send.
+closes (unless kept unlocked). Locking forgets the decrypted key but keeps the sign-in session, so
+unlocking is passphrase only. The passphrase can't replace sign-in on a new device: it never
+leaves the browser, so the server needs the account to know whose encrypted items to send.
 
 How it works:
 
@@ -152,30 +153,32 @@ The goal is for pasting and copying to feel instant, even though everything is e
 - **Unlock once.** The slow passphrase step (Argon2id) runs only when you unlock. After that,
   trusted devices keep the master key as a non-extractable `CryptoKey` in IndexedDB, so
   reopening the app needs no passphrase and no wait.
-- **Thumbnails, not full files.** When a file is pasted, the browser makes a small encrypted
-  thumbnail (images, first page of PDFs) and stores it separately. The list loads only these
-  tiny previews. Full files download and decrypt only when opened or copied.
+- **Thumbnails, not full files.** When an image is pasted, the browser makes a small encrypted
+  thumbnail and stores it separately. Other files have no thumbnail; they show a file icon.
+  The list loads only these tiny previews. Full files download and decrypt only when opened or copied.
 - **Live updates over WebSocket.** Convex pushes new items as they arrive, with no polling.
 - **Small, fast pages.** A lean client bundle with code-splitting for heavy parts such as the
   PDF renderer and Argon2. The target is a Lighthouse performance score of 95 or higher.
-- **Keyboard first.** Paste anywhere on the page with Ctrl/Cmd+V. Arrow keys move through items,
-  Enter copies, Space opens a preview, and Delete removes.
+- **Keyboard first.** Paste anywhere on the page with Ctrl/Cmd+V. In the Ctrl/Cmd+K search,
+  arrow keys move through results and Enter opens one. On a focused item, Enter copies, Space
+  opens a preview, and Delete removes.
 
 ## Look and feel
 
 **Locked: the "Hybrid" direction.** See [`design/DESIGN.md`](design/DESIGN.md) and the tokens in
-[`design/tokens.css`](design/tokens.css). Light theme by default, with the dark "Midnight" theme
-following the system setting. Items sit in a staggered grid, ⌘K (Ctrl K on Windows, Linux and ChromeOS) opens a Midnight-style command
-palette, and there's a Quick Look-style preview.
+[`design/tokens.css`](design/tokens.css). The theme follows the system setting by default. A button
+switches between the light theme and the dark "Midnight" theme. Items sit in a staggered grid,
+⌘K (Ctrl K on Windows, Linux and ChromeOS) opens a Midnight-style command palette, and there's a
+Quick Look-style preview.
 
 Clean, Apple-inspired design, using original artwork rather than Apple's own icons or assets.
 
 - **Files as icons.** Each file appears as a large icon in the style of a macOS Finder icon: a
-  real thumbnail for images and PDFs, and a document-style icon showing the file extension for
+  real thumbnail for images, and a document-style icon showing the file extension for
   everything else (ZIP, DOCX, and so on). The file name and size sit underneath.
 - **Quick Look-style preview.** Press Space or click an item to open a large preview over a
-  blurred background, with smooth zoom in and out. Images, PDFs, text and video play inline.
-  Other file types show a large icon and file details.
+  blurred background, with smooth zoom in and out. Images and text show inline. Other files show
+  a large icon and their details. PDFs and video do not play inline yet.
 - **Visual style.** System font stack (SF Pro on Apple devices), generous whitespace, soft
   rounded corners, subtle shadows, translucent frosted-glass panels, and light and dark modes
   that follow the system setting.
@@ -207,10 +210,10 @@ self-hosters get.
 
 ### Status
 
-- Milestones 1 to 7 are built and pass an end-to-end browser test (`npm run e2e`, 16 steps, `e2e/flow.cjs`) against the
+- Milestones 1 to 7 are built and pass an end-to-end browser test (`npm run e2e`, 39 steps, `e2e/flow.cjs`) against the
   Docker stack: sign-up, passphrase, text, paste, uploads, live sync to a second device, search,
-  Quick Look, download, delete, lock and unlock, sign-up closed, dark theme. A 120 MB file
-  round-trips byte for byte. The database holds only ciphertext.
+  Quick Look, download, delete, lock and unlock, sign-up closed, dark theme. A 9 MB file split
+  into three chunks round-trips byte for byte in that test. The database holds only ciphertext.
 - Not built: passkeys (not planned for now); rate limiting (deferred to the hosted version); a test run on a real arm64 machine (the CI
   workflow builds arm64 images but they have only been run on amd64 so far).
 
