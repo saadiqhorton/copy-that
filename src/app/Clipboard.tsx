@@ -158,6 +158,16 @@ export function Clipboard({ cryptoKey: key, theme, onToggleTheme, onLock }: {
     }
   }, [key, say]);
 
+  const downloadItem = useCallback(async (item: ClipItem) => {
+    try {
+      const blob = await fetchPlainBlob(key, item);
+      download(blob, item.m.name);
+      say("Downloaded", "check");
+    } catch (e) {
+      say(errorMessage(e), "close");
+    }
+  }, [key, say]);
+
   const deleteItem = useCallback(async (item: ClipItem) => {
     try {
       await remove({ id: item._id });
@@ -268,6 +278,7 @@ export function Clipboard({ cryptoKey: key, theme, onToggleTheme, onLock }: {
           meta={(revealed) => metaLine(preview, revealed)}
           onClose={() => setPreviewId(null)}
           onCopy={() => copyItem(preview)}
+          onDownload={() => downloadItem(preview)}
           onDelete={() => deleteItem(preview)}
         />
       )}
@@ -305,9 +316,9 @@ function paletteGroups(items: ClipItem[], query: string, now: number, metaLine: 
   ];
 }
 
-function Preview({ item, cryptoKey, meta, onClose, onCopy, onDelete }: {
+function Preview({ item, cryptoKey, meta, onClose, onCopy, onDownload, onDelete }: {
   item: ClipItem; cryptoKey: CryptoKey; meta: (revealed: boolean) => string;
-  onClose: () => void; onCopy: () => void; onDelete: () => void;
+  onClose: () => void; onCopy: () => void; onDownload: () => void; onDelete: () => void;
 }) {
   const [src, setSrc] = useState<string>();
   const [revealed, setRevealed] = useState(item.kind !== "secret");
@@ -366,7 +377,7 @@ function Preview({ item, cryptoKey, meta, onClose, onCopy, onDelete }: {
             <Button size="sm" variant="ghost" icon="eyeOff" onClick={() => setRevealed((r) => !r)}>{revealed ? "Hide" : "Reveal"}</Button>
           )}
           {item.kind === "image" && (
-            <Button size="sm" variant="ghost" icon="download" onClick={() => fetchPlainBlob(cryptoKey, item).then((b) => download(b, item.m.name))}>Download</Button>
+            <Button size="sm" variant="ghost" icon="download" onClick={onDownload}>Download</Button>
           )}
           <div className="ct-spacer" />
           <Button size="sm" variant="danger" icon="trash" onClick={onDelete}>Delete</Button>

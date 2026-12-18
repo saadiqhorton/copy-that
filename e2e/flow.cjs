@@ -343,6 +343,22 @@ const BASE = process.env.BASE || 'http://localhost:5173';
     await page.getByRole('button', { name: 'Unlock' }).click();
     await page.getByText('pasted hello world').first().waitFor({ timeout: 15000 });
   });
+  await step('image preview Download confirms with a toast', async () => {
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAEAAAAAwCAIAAADUq2gEAAAAQklEQVR4nO3PMQ0AIBDAQMC/58cCI8NNSO4M9NqzZ78cH7TeA6ZIkCRJkiRJkiRJkiRJkiRJkiRJkiRJkiRJkiRJ+i8XVd4BsCbtzaIAAAAASUVORK5CYII=', 'base64');
+    await page.setInputFiles('input[type=file]', [{ name: 'toast-check.png', mimeType: 'image/png', buffer: png }]);
+    await page.getByText('toast-check.png').first().waitFor({ timeout: 30000 });
+    await page.keyboard.press('Control+k');
+    await page.getByPlaceholder(/Search/).fill('toast-check');
+    await page.getByText('toast-check.png').last().click();
+    const preview = page.getByRole('dialog', { name: /Preview/ });
+    await preview.waitFor({ timeout: 5000 });
+    const dl = page.waitForEvent('download');
+    await preview.getByRole('button', { name: 'Download' }).click();
+    await dl;
+    await page.getByText('Downloaded').first().waitFor({ timeout: 5000 });
+    await page.keyboard.press('Escape');
+    await preview.waitFor({ state: 'detached', timeout: 5000 });
+  });
   await step('sign-up closed for a second person', async () => {
     const c3 = await browser.newContext(); const p3 = await c3.newPage();
     await p3.goto(BASE);
