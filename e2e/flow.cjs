@@ -495,24 +495,20 @@ const BASE = process.env.BASE || 'http://localhost:5173';
     await c.close();
   });
   await step('a filter with no matches says so', async () => {
-    // Files is empty here only because this step deletes the one file item (dropped-note.txt, added by the
-    // drop step above). It is dropped again at the end, so later steps see the same items.
+    // Earlier steps leave files behind (dropped-note.txt, big-random.bin). Delete every file through the UI so the
+    // Files filter has no match, whatever those steps left. No later step uses a file.
     const show = page.getByRole('group', { name: 'Show' });
-    await page.getByText('dropped-note.txt').first().click();
-    await page.getByRole('dialog', { name: /Preview/ }).waitFor({ timeout: 5000 });
-    await page.getByRole('button', { name: 'Delete' }).click();
-    await page.getByText('dropped-note.txt').first().waitFor({ state: 'detached', timeout: 10000 });
     await show.getByRole('button', { name: 'Files' }).click();
+    const cards = page.locator('.ct-card');
+    for (let i = 0; i < 10 && await cards.count(); i++) {
+      await cards.first().click();
+      await page.getByRole('dialog', { name: /Preview/ }).waitFor({ timeout: 5000 });
+      await page.getByRole('button', { name: 'Delete' }).click();
+      await page.getByRole('dialog', { name: /Preview/ }).waitFor({ state: 'detached', timeout: 10000 });
+    }
     await page.getByText('No files here yet.').waitFor({ timeout: 5000 });
     await show.getByRole('button', { name: 'All' }).click();
     await page.getByText('pasted hello world').first().waitFor({ timeout: 5000 });
-    await page.evaluate(() => {
-      const dt = new DataTransfer();
-      dt.items.add(new File(['dropped file contents'], 'dropped-note.txt', { type: 'text/plain' }));
-      window.dispatchEvent(new DragEvent('dragover', { dataTransfer: dt, bubbles: true, cancelable: true }));
-      window.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
-    });
-    await page.getByText('dropped-note.txt').first().waitFor({ timeout: 15000 });
   });
   await step('keep unlocked survives a reload until Lock is pressed', async () => {
     const { c, p } = await newPage({ viewport: { width: 1280, height: 860 } });
