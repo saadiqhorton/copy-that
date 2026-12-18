@@ -196,6 +196,13 @@ export function Clipboard({ cryptoKey: key, theme, onToggleTheme, onLock }: {
   const platformHint = `Press ${shortcut("V")} anywhere to paste`;
   const loading = items === undefined;
   const empty = !loading && items.length === 0 && pending.length === 0;
+  // Items exist, but the chosen filter matches none of them.
+  const filterEmpty = !empty && !loading && visible.length === 0 && pending.length === 0;
+  const filterEmptyText: Record<Exclude<Filter, "all">, string> = {
+    images: "No images here yet.",
+    files: "No files here yet.",
+    text: "No text here yet.",
+  };
 
   return (
     <div className="ct-root app">
@@ -220,6 +227,8 @@ export function Clipboard({ cryptoKey: key, theme, onToggleTheme, onLock }: {
             <Button icon="upload" onClick={() => fileInput.current?.click()}>Upload file</Button>
             <Button variant="primary" icon="plus" onClick={() => setComposeOpen(true)}>New text</Button>
           </EmptyState>
+        ) : filterEmpty && filter !== "all" ? (
+          <p className="app-filter-empty">{filterEmptyText[filter]}</p>
         ) : (
           <div className="ct-grid" aria-busy={loading}>
             {pending.map((p) => (
