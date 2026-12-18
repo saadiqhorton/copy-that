@@ -3,7 +3,7 @@
 Thanks for helping. This file covers the workflow. The details live in two places:
 
 - [docs/development.md](docs/development.md): how to set up a dev environment, the backend, tests and Docker builds.
-- [AGENTS.md](AGENTS.md): the repo rules. Its "Hard rules" and "Commits and pull requests" sections apply to every contribution, whether a person or an AI agent wrote it.
+- [AGENTS.md](AGENTS.md): the repo rules. Its "Hard rules" and "Commits and pull requests" sections apply to every contribution, whether a person or an AI agent wrote it. The full command list is in [docs/agents/commands.md](docs/agents/commands.md), and the table of rules and what enforces them is in [docs/agents/rules.md](docs/agents/rules.md).
 
 ## Set up
 

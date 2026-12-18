@@ -12,7 +12,7 @@ for (let i = 0; i < args.length; i++) {
   if (args[i] === '--root') root = resolve(args[++i])
   else files.push(args[i])
 }
-if (!files.length) files.push('README.md', 'AGENTS.md', 'CLAUDE.md', 'CHANGELOG.md', 'docs/development.md')
+if (!files.length) files.push('README.md', 'AGENTS.md', 'CLAUDE.md', 'CHANGELOG.md', 'docs/development.md', 'docs/agents/commands.md', 'docs/agents/rules.md')
 
 const read = (f) => (existsSync(join(root, f)) ? readFileSync(join(root, f), 'utf8') : '')
 const problems = []
@@ -79,14 +79,15 @@ for (const file of files) {
 }
 
 // 4. Lists that used to be kept in step by hand now have one source each.
-//  - Every check:* script in package.json is named in AGENTS.md and docs/development.md.
-//  - Every file in scripts/ is named in AGENTS.md or docs/development.md.
+//  - Every check:* script in package.json is named in AGENTS.md, docs/agents/*.md or docs/development.md.
+//  - Every file in scripts/ is named in AGENTS.md, docs/agents/*.md or docs/development.md.
 //  - The CI check job runs `npm run verify`, so CI and a local run are the same list of checks.
 if (!files.some((f) => f !== 'README.md' && f !== 'CHANGELOG.md' && f !== 'CLAUDE.md') || files.includes('AGENTS.md')) {
-  const agents = read('AGENTS.md'), dev = read('docs/development.md')
+  const agentDocs = ['AGENTS.md', 'docs/agents/commands.md', 'docs/agents/rules.md']
+  const agents = agentDocs.map(read).join('\n'), dev = read('docs/development.md')
   for (const name of scripts.filter((n) => n.startsWith('check:'))) {
     checks++
-    for (const [f, text] of [['AGENTS.md', agents], ['docs/development.md', dev]]) {
+    for (const [f, text] of [['AGENTS.md or docs/agents/*.md', agents], ['docs/development.md', dev]]) {
       if (!text.includes(`npm run ${name}`)) report(f, 1, `package.json has the script ${name}, but ${f} never says "npm run ${name}". Document what it checks and when it fails.`)
     }
   }
@@ -97,7 +98,7 @@ if (!files.some((f) => f !== 'README.md' && f !== 'CHANGELOG.md' && f !== 'CLAUD
       checks++
       // Named directly, or run by a package.json script that the docs name ("npm run <script>").
       const viaScript = Object.entries(pkgScripts).some(([n, cmd]) => String(cmd).includes(`scripts/${f}`) && (agents.includes(`npm run ${n}`) || dev.includes(`npm run ${n}`)))
-      if (!agents.includes(f) && !dev.includes(f) && !viaScript) report('AGENTS.md', 1, `scripts/${f} is not named in AGENTS.md or docs/development.md. Say what it is for, or delete it.`)
+      if (!agents.includes(f) && !dev.includes(f) && !viaScript) report('AGENTS.md or docs/agents/*.md', 1, `scripts/${f} is not named in AGENTS.md, docs/agents/*.md or docs/development.md. Say what it is for, or delete it.`)
     }
   }
   const ci = read('.github/workflows/ci.yml')

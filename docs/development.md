@@ -46,6 +46,7 @@ npx playwright install chromium
 | `e2e.config.ts`, `e2e.bugbash.config.ts` | Config for the e2e explorer and bug bash runs. |
 | `.agents/skills/e2e/` | Agent skill for the e2e tool. |
 | `design/` | Design notes and tokens. |
+| `docs/agents/` | The full command list (`commands.md`) and the rule table with what enforces each rule (`rules.md`), for agents. `AGENTS.md` points here. |
 | `.env.example` | Settings for the Docker stack (not for dev). |
 | `PLAN.md`, `CHANGELOG.md` | Product plan and release notes. |
 
