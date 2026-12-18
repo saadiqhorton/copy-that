@@ -253,6 +253,10 @@ BASE=http://localhost:5173 npm run e2e
 
 A second run fails at the first step, because the owner now exists. Reset the data between runs (`verify:ui` does this for you). A failure saves `e2e/out/fail.png`.
 
+### Regression tests with e2e
+
+`npm run e2e:tool -- tests/regressions` runs the [e2e](https://e2e.com/docs) tests in `tests/` on the same fresh Docker backend and Vite server as `verify:ui`. `tests/auth.setup.e2e.ts` creates the owner first, and each test starts from that session and unlocks with the test passphrase. These tests use locators only, so they need no model and no API key. They cover the search, card, filter, caption, download and arrow-key fixes. They are not a merge gate; `npm run verify:ui` is. A test tagged `needs-clean-backend` expects a backend with no image items, which a fresh backend has.
+
 ### Explore and bug bash
 
 `npm run explore` runs the [e2e](https://e2e.com/docs) explorer: an AI agent drives the live app with a goal instead of a script and reports defects it has evidence for. It uses the same fresh Docker backend and Vite server as `verify:ui`, then runs `e2e explore`. `tests/auth.setup.e2e.ts` creates the owner and passphrase first, so the explorer starts signed in on the Unlock screen.
