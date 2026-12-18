@@ -1,6 +1,7 @@
 import {
   Fragment,
   useEffect,
+  useRef,
   useState,
   type ButtonHTMLAttributes,
   type ChangeEvent,
@@ -425,6 +426,18 @@ export function FileIcon(p: FileIconProps) {
   );
 }
 
+// Accessible name for a card. Text cards add the first non-empty line of their
+// text so each one is announced differently. Secret text never passes `text`,
+// so its label stays "Preview Secret text".
+function itemCardLabel(p: ItemCardProps, kind: ItemKind): string {
+  const base = "Preview " + (p.name || "item");
+  if (kind !== "text" || !p.text) return base;
+  const line = p.text.split("\n").map((s) => s.trim()).find((s) => s.length > 0);
+  if (!line) return base;
+  const cut = line.length > 40 ? line.slice(0, 40).trimEnd() + "…" : line;
+  return base + ": " + cut;
+}
+
 export function ItemCard(p: ItemCardProps) {
   const kind = p.kind || "file";
   let top: ReactNode = null;
@@ -479,7 +492,7 @@ export function ItemCard(p: ItemCardProps) {
       className="ct-card"
       onClick={p.onOpen}
       onKeyDown={onKeyDown}
-      aria-label={"Preview " + (p.name || "item")}
+      aria-label={itemCardLabel(p, kind)}
     >
       {top}
       {p.progress != null ? (
@@ -557,6 +570,12 @@ export function CommandPalette(p: CommandPaletteProps) {
   const [sel, setSel] = useState(0);
   // A new search starts on the first row again, so Enter always opens the row that is highlighted.
   useEffect(() => setSel(0), [p.query]);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  // Keep the highlighted row in view while the arrow keys move through the list.
+  useEffect(() => {
+    const row = bodyRef.current?.querySelector<HTMLElement>('[aria-selected="true"]');
+    row?.scrollIntoView({ block: "nearest" });
+  }, [sel]);
   const controlled = p.query !== undefined;
   let idx = -1;
 
@@ -566,11 +585,20 @@ export function CommandPalette(p: CommandPaletteProps) {
       role="dialog"
       aria-label="Search clipboard"
     >
-      <label className="ct-palette-input">
+      <div className="ct-palette-input">
         <Icon name="search" size={18} />
         <input
           autoFocus
+          aria-label="Search clipboard"
           onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {
+            // ArrowDown and ArrowUp move the highlight, wrapping at both ends.
+            if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !e.nativeEvent.isComposing && flat.length > 0) {
+              e.preventDefault();
+              const step = e.key === "ArrowDown" ? 1 : -1;
+              const cur = Math.min(sel, flat.length - 1);
+              setSel((cur + step + flat.length) % flat.length);
+              return;
+            }
             // Enter opens the highlighted row. The row shows an Enter keycap, so this must work.
             if (e.key === "Enter" && !e.nativeEvent.isComposing && e.nativeEvent.keyCode !== 229 && flat[sel] && p.onSelect) {
               e.preventDefault();
@@ -596,8 +624,8 @@ export function CommandPalette(p: CommandPaletteProps) {
         >
           Esc
         </button>
-      </label>
-      <div className="ct-palette-body" style={p.maxHeight ? { maxHeight: p.maxHeight } : undefined}>
+      </div>
+      <div ref={bodyRef} className="ct-palette-body" style={p.maxHeight ? { maxHeight: p.maxHeight } : undefined}>
         {groups.map((g) => (
           <Fragment key={g.label}>
             <div className="ct-palette-label">{g.label}</div>

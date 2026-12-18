@@ -4,8 +4,17 @@ All notable changes to Copy That are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Changed
+
+- `npm run e2e:tool` runs locator-only regression tests written for the e2e tool (`tests/regressions`) on a fresh backend. They are not a merge gate.
+- Browser test checks that search never shows or matches the text of a secret item.
+- `npm run explore` runs an AI explorer against the live app (e2e, Ollama Cloud) to hunt for defects. It is not a merge gate.
+- Browser test covers short sign-up and passphrase input, wrong sign-in credentials, empty search results, and the reset-passphrase screen (including Cancel) in all four theme and device combinations.
+
 ### Fixed
 
+- The search field is announced as a search field, not as "Close search". Text cards have their own names. Search results can be moved with the arrow keys.
+- A filter with no matching items says so. The secret preview caption changes when it is revealed, and image downloads from the preview show a toast.
 - Preview focus stays inside the dialog and returns on close. Preview actions remain reachable on short landscape screens.
 - Confirming a character with an input method editor no longer opens a search result.
 - Browser verification preserves local credentials and isolates its Docker resources.

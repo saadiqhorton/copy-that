@@ -19,8 +19,10 @@ const BASE = process.env.BASE || 'http://localhost:5173';
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, permissions: ['clipboard-read', 'clipboard-write'] });
   const page = await ctx.newPage();
   const errs = [];
+  // Set only while a step sends bad credentials on purpose: the browser logs the server's 401 as a console error.
+  let expect401 = false;
   page.on('pageerror', e => errs.push('pageerror: ' + e.message));
-  page.on('console', m => { if (m.type() === 'error') errs.push('console: ' + m.text()); });
+  page.on('console', m => { if (m.type() === 'error' && !(expect401 && /status of 401/.test(m.text()))) errs.push('console: ' + m.text()); });
   let steps = 0;
   const step = async (name, fn) => { try { await fn(); steps++; console.log('ok  ', name); } catch (e) { console.log('FAIL', name, '-', e.message.split('\n')[0]); await page.screenshot({ path: path.join(OUT, 'fail.png') }); throw e; } };
   const email = 'owner@example.com', password = 'correct-horse-1', pass = 'my clipboard passphrase';
@@ -28,7 +30,7 @@ const BASE = process.env.BASE || 'http://localhost:5173';
   // New contexts get the same page/console error watch as the main page, so errors there fail the run too.
   const watch = (p) => {
     p.on('pageerror', e => errs.push('pageerror: ' + e.message));
-    p.on('console', m => { if (m.type() === 'error') errs.push('console: ' + m.text()); });
+    p.on('console', m => { if (m.type() === 'error' && !(expect401 && /status of 401/.test(m.text()))) errs.push('console: ' + m.text()); });
   };
   const newPage = async (opts = {}) => {
     const c = await browser.newContext(opts);
@@ -68,11 +70,28 @@ const BASE = process.env.BASE || 'http://localhost:5173';
     await page.goto(BASE);
     await page.getByRole('heading', { name: 'Set up your clipboard' }).waitFor({ timeout: 15000 });
   });
+  await step('sign-up refuses a password under 10 characters', async () => {
+    await page.getByLabel('Email').fill(email);
+    await page.getByLabel('Password').fill('short');
+    await page.getByRole('button', { name: 'Create account' }).click();
+    if (!(await page.getByLabel('Password').evaluate((el) => el.validity.tooShort))) throw new Error('short password was not flagged');
+    await page.getByRole('heading', { name: 'Set up your clipboard' }).waitFor({ timeout: 5000 });
+  });
   await step('create owner account', async () => {
     await page.getByLabel('Email').fill(email);
     await page.getByLabel('Password').fill(password);
     await page.getByRole('button', { name: 'Create account' }).click();
     await page.getByRole('heading', { name: 'Create your clipboard passphrase' }).waitFor({ timeout: 15000 });
+  });
+  await step('passphrase screen refuses a short or mismatched passphrase', async () => {
+    await page.getByLabel('Passphrase', { exact: true }).fill('too short');
+    await page.getByLabel('Type it again').fill('too short');
+    await page.getByRole('button', { name: 'Create passphrase' }).click();
+    await page.getByText('Use at least 12 characters.').waitFor({ timeout: 5000 });
+    await page.getByLabel('Passphrase', { exact: true }).fill(pass);
+    await page.getByLabel('Type it again').fill(pass + ' typo');
+    await page.getByRole('button', { name: 'Create passphrase' }).click();
+    await page.getByText("Those don't match.").waitFor({ timeout: 5000 });
   });
   await step('create passphrase', async () => {
     await page.getByLabel('Passphrase', { exact: true }).fill(pass);
@@ -170,6 +189,20 @@ const BASE = process.env.BASE || 'http://localhost:5173';
     if (t !== secret) throw new Error('clipboard has ' + JSON.stringify(t));
     await page.keyboard.press('Escape');
   });
+  await step('search never shows or matches the text of a secret item', async () => {
+    // The step above leaves one secret item whose text is "S3cret-token-9f2a". Search lists items by
+    // name, and a secret's name is "Secret text"; it must not match, show, or leak what it holds.
+    await page.keyboard.press('Control+k');
+    const palette = page.getByRole('dialog', { name: 'Search clipboard' });
+    await palette.waitFor({ timeout: 5000 });
+    await page.getByPlaceholder(/Search/).fill('S3cret-token');
+    await palette.getByText('Nothing matches that.').waitFor({ timeout: 5000 });
+    if (await palette.getByText('S3cret-token').count()) throw new Error('secret text shown in search');
+    await page.getByPlaceholder(/Search/).fill('Secret text');
+    await palette.getByText('Secret text', { exact: true }).first().waitFor({ timeout: 5000 });
+    if (await palette.getByText('S3cret-token').count()) throw new Error('secret text shown in search results');
+    await page.keyboard.press('Escape');
+  });
   await step('long text preview starts at the top, scrolls, and Space closes it', async () => {
     const long = Array.from({ length: 83 }, (_, i) => 'Scroll check line ' + (i + 1)).join('\n');
     await page.getByRole('button', { name: 'New text' }).first().click();
@@ -231,6 +264,35 @@ const BASE = process.env.BASE || 'http://localhost:5173';
     await page.keyboard.press('Escape');
     await closed('Esc in search');
     verified(...escHints);
+    // The arrow keys move the highlight through the results. Enter opens the highlighted one.
+    await page.mouse.move(0, 0); // rows select on hover: a pointer resting over the list would move the highlight under the arrow keys
+    await page.keyboard.press('Control+k');
+    await palette.waitFor({ timeout: 5000 });
+    await page.getByPlaceholder(/Search/).fill('');
+    const rows = palette.locator('.ct-prow');
+    await rows.nth(1).waitFor({ timeout: 5000 }).catch(() => {});
+    if ((await rows.count()) < 2) throw new Error('the arrow keys need at least two search rows to test; found ' + (await rows.count()));
+    await collectHints(page);
+    // Both forms are collected as shown hints: the footer entry ("↑↓ Move") and its bare keycap ("↑↓").
+    const arrowHints = (await hintsOf(page, '.ct-palette-foot .ct-hint, .ct-palette-foot .ct-key')).filter((t) => t.startsWith('\u2191\u2193'));
+    const selectedIndex = () => palette.locator('.ct-prow').evaluateAll((els) => els.findIndex((e) => e.getAttribute('aria-selected') === 'true'));
+    if ((await selectedIndex()) !== 0) throw new Error('a new search should start on the first row');
+    await page.keyboard.press('ArrowDown');
+    if ((await selectedIndex()) !== 1) throw new Error('ArrowDown did not move the highlight to the second row');
+    await page.keyboard.press('ArrowUp');
+    if ((await selectedIndex()) !== 0) throw new Error('ArrowUp did not move the highlight back to the first row');
+    await page.keyboard.press('ArrowDown');
+    if ((await selectedIndex()) !== 1) throw new Error('the highlight moved off the second row before Enter');
+    const secondTitle = (await rows.nth(1).locator('.ct-prow-title').innerText()).trim();
+    await page.keyboard.press('Enter');
+    const quick = page.getByRole('dialog', { name: /Preview/ });
+    await quick.waitFor({ timeout: 5000 });
+    // A file or secret names itself in the dialog label; a text item shows its text in the dialog body.
+    const opened = ((await quick.getAttribute('aria-label')) || '') + ' ' + (await quick.innerText());
+    if (!opened.includes(secondTitle)) throw new Error('Enter did not open the second row "' + secondTitle + '"; opened: ' + opened.slice(0, 120));
+    await page.keyboard.press('Escape');
+    await closed('Escape after Enter on the second row');
+    verified(...arrowHints);
     // The highlighted row shows an Enter keycap. Enter must open it.
     await page.keyboard.press('Control+k');
     await palette.waitFor({ timeout: 5000 });
@@ -310,6 +372,24 @@ const BASE = process.env.BASE || 'http://localhost:5173';
     await page.getByRole('button', { name: 'Unlock' }).click();
     await page.getByText('pasted hello world').first().waitFor({ timeout: 15000 });
   });
+  await step('image preview Download confirms with a toast', async () => {
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAEAAAAAwCAIAAADUq2gEAAAAQklEQVR4nO3PMQ0AIBDAQMC/58cCI8NNSO4M9NqzZ78cH7TeA6ZIkCRJkiRJkiRJkiRJkiRJkiRJkiRJkiRJkiRJ+i8XVd4BsCbtzaIAAAAASUVORK5CYII=', 'base64');
+    await page.setInputFiles('input[type=file]', [{ name: 'toast-check.png', mimeType: 'image/png', buffer: png }]);
+    await page.getByText('toast-check.png').first().waitFor({ timeout: 30000 });
+    await page.keyboard.press('Control+k');
+    await page.getByPlaceholder(/Search/).fill('toast-check');
+    await page.getByText('toast-check.png').last().click();
+    const preview = page.getByRole('dialog', { name: /Preview/ });
+    await preview.waitFor({ timeout: 5000 });
+    const dl = page.waitForEvent('download');
+    dl.catch(() => {}); // a failed click below must fail the step, not crash on an unhandled timeout
+    // The image Download button sits in the actions bar just below the dialog, like Reveal does.
+    await page.getByRole('button', { name: 'Download', exact: true }).click();
+    await dl;
+    await page.getByText('Downloaded').first().waitFor({ timeout: 5000 });
+    await page.keyboard.press('Escape');
+    await preview.waitFor({ state: 'detached', timeout: 5000 });
+  });
   await step('sign-up closed for a second person', async () => {
     const c3 = await browser.newContext(); const p3 = await c3.newPage();
     await p3.goto(BASE);
@@ -317,6 +397,19 @@ const BASE = process.env.BASE || 'http://localhost:5173';
     const r = await p3.evaluate(async () => (await fetch('/api/auth/sign-up/email', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'x@example.com', password: 'another-password-1', name: 'x' }) })).status);
     if (r < 400) throw new Error('sign-up allowed: ' + r);
     await c3.close();
+  });
+  await step('Quick Look caption follows Reveal and Hide', async () => {
+    await page.getByRole('button', { name: 'Preview Secret text' }).first().click();
+    const dlg = page.getByRole('dialog', { name: /Preview/ });
+    await dlg.waitFor({ timeout: 5000 });
+    await dlg.getByText(/Hidden/).first().waitFor({ timeout: 5000 });
+    await page.getByRole('button', { name: 'Reveal' }).click(); // sits just below the dialog
+    await dlg.getByText('S3cret-token-9f2a').waitFor({ timeout: 5000 });
+    if (await dlg.getByText(/Hidden ·/).count()) throw new Error('caption still says Hidden after Reveal');
+    await page.getByRole('button', { name: 'Hide', exact: true }).click();
+    await dlg.getByText(/Hidden ·/).first().waitFor({ timeout: 5000 });
+    await page.keyboard.press('Escape');
+    await dlg.waitFor({ state: 'hidden', timeout: 5000 });
   });
   await step('Midnight theme toggle', async () => {
     const read = () => page.evaluate(() => ({ theme: document.documentElement.dataset.theme, bg: getComputedStyle(document.body).backgroundColor, stored: localStorage.getItem('copy-that-theme') }));
@@ -353,6 +446,74 @@ const BASE = process.env.BASE || 'http://localhost:5173';
     await p.getByRole('heading', { name: 'Your clipboard, everywhere' }).waitFor({ timeout: 15000 });
     await p.getByLabel('Email').waitFor();
     await c.close();
+  });
+  await step('sign-in with a wrong password or unknown email shows an error and stays put', async () => {
+    const { c, p } = await newPage({ viewport: { width: 1280, height: 860 } });
+    await p.goto(BASE);
+    await p.getByRole('heading', { name: 'Your clipboard, everywhere' }).waitFor({ timeout: 15000 });
+    expect401 = true;
+    for (const [mail, pw] of [[email, 'not-the-password-1'], ['nobody@example.com', password]]) {
+      await p.getByLabel('Email').fill(mail);
+      await p.getByLabel('Password').fill(pw);
+      await p.getByRole('button', { name: 'Sign in', exact: true }).click();
+      await p.locator('.ct-field-error').waitFor({ timeout: 15000 });
+      await p.getByRole('heading', { name: 'Your clipboard, everywhere' }).waitFor({ timeout: 5000 });
+      if (await p.getByRole('heading', { name: 'Welcome back' }).count()) throw new Error('signed in with bad credentials');
+    }
+    expect401 = false;
+    await c.close();
+  });
+  await step('search field has its own accessible name', async () => {
+    await page.keyboard.press('Control+k');
+    const dialog = page.getByRole('dialog', { name: 'Search clipboard' });
+    await dialog.waitFor({ timeout: 5000 });
+    await page.getByRole('textbox', { name: 'Search clipboard' }).waitFor({ timeout: 5000 });
+    if (!(await dialog.getByRole('textbox', { name: 'Search clipboard' }).isVisible())) throw new Error('search field is not visible in the search dialog');
+    if ((await dialog.getByRole('button', { name: 'Close search' }).count()) !== 1) throw new Error('expected exactly one Close search button in the search dialog');
+    if ((await dialog.getByRole('textbox', { name: 'Close search' }).count()) !== 0) throw new Error('search field is named Close search');
+    await page.keyboard.press('Escape');
+  });
+  await step('search with no match says so', async () => {
+    await page.keyboard.press('Control+k');
+    await page.getByRole('dialog', { name: 'Search clipboard' }).waitFor({ timeout: 5000 });
+    await page.getByPlaceholder(/Search/).fill('zzz-no-such-item');
+    await page.getByText('Nothing matches that.').waitFor({ timeout: 5000 });
+    await page.keyboard.press('Escape');
+  });
+  await step('text cards have different accessible names', async () => {
+    await page.getByRole('button', { name: 'Preview Text: pasted hello world', exact: true }).waitFor({ timeout: 10000 });
+    await page.getByRole('button', { name: 'Preview Text: ssh deploy@203.0.113.7 -p 2222', exact: true }).waitFor({ timeout: 10000 });
+    if (await page.getByRole('button', { name: 'Preview Text', exact: true }).count()) throw new Error('a text card still has the plain name "Preview Text"');
+  });
+  await step('forgot-passphrase screen refuses a short passphrase and Cancel goes back', async () => {
+    const { c, p } = await newPage({ viewport: { width: 1280, height: 860 } });
+    await signInUI(p);
+    await p.getByRole('button', { name: 'Forgot your passphrase?' }).click();
+    await p.getByRole('heading', { name: 'Reset your passphrase' }).waitFor({ timeout: 5000 });
+    await p.getByLabel('New passphrase').fill('short');
+    await p.getByRole('button', { name: 'Delete items and reset' }).click();
+    await p.getByText('Use at least 12 characters.').waitFor({ timeout: 5000 });
+    await p.getByRole('button', { name: 'Cancel' }).click();
+    await p.getByRole('heading', { name: 'Welcome back' }).waitFor({ timeout: 5000 });
+    await unlockUI(p); // nothing was reset: the old passphrase still works
+    await p.getByText('pasted hello world').first().waitFor({ timeout: 15000 });
+    await c.close();
+  });
+  await step('a filter with no matches says so', async () => {
+    // Earlier steps leave files behind (dropped-note.txt, big-random.bin). Delete every file through the UI so the
+    // Files filter has no match, whatever those steps left. No later step uses a file.
+    const show = page.getByRole('group', { name: 'Show' });
+    await show.getByRole('button', { name: 'Files' }).click();
+    const cards = page.locator('.ct-card');
+    for (let i = 0; i < 10 && await cards.count(); i++) {
+      await cards.first().click();
+      await page.getByRole('dialog', { name: /Preview/ }).waitFor({ timeout: 5000 });
+      await page.getByRole('button', { name: 'Delete' }).click();
+      await page.getByRole('dialog', { name: /Preview/ }).waitFor({ state: 'detached', timeout: 10000 });
+    }
+    await page.getByText('No files here yet.').waitFor({ timeout: 5000 });
+    await show.getByRole('button', { name: 'All' }).click();
+    await page.getByText('pasted hello world').first().waitFor({ timeout: 5000 });
   });
   await step('keep unlocked survives a reload until Lock is pressed', async () => {
     const { c, p } = await newPage({ viewport: { width: 1280, height: 860 } });
@@ -477,6 +638,11 @@ const BASE = process.env.BASE || 'http://localhost:5173';
       await p.getByRole('button', { name: 'Sign in', exact: true }).click();
       await p.getByRole('heading', { name: 'Welcome back' }).waitFor({ timeout: 15000 });
       await at('unlock');
+      await p.getByRole('button', { name: 'Forgot your passphrase?' }).click();
+      await p.getByRole('heading', { name: 'Reset your passphrase' }).waitFor({ timeout: 5000 });
+      await at('reset passphrase');
+      await p.getByRole('button', { name: 'Cancel' }).click();
+      await p.getByRole('heading', { name: 'Welcome back' }).waitFor({ timeout: 5000 });
       await unlockUI(p);
       await p.getByText('pasted hello world').first().waitFor({ timeout: 15000 });
       await at('clipboard');

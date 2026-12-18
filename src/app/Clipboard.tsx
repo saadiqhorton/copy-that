@@ -158,6 +158,16 @@ export function Clipboard({ cryptoKey: key, theme, onToggleTheme, onLock }: {
     }
   }, [key, say]);
 
+  const downloadItem = useCallback(async (item: ClipItem) => {
+    try {
+      const blob = await fetchPlainBlob(key, item);
+      download(blob, item.m.name);
+      say("Downloaded", "check");
+    } catch (e) {
+      say(errorMessage(e), "close");
+    }
+  }, [key, say]);
+
   const deleteItem = useCallback(async (item: ClipItem) => {
     try {
       await remove({ id: item._id });
@@ -175,9 +185,9 @@ export function Clipboard({ cryptoKey: key, theme, onToggleTheme, onLock }: {
         : filter === "files" ? i.kind === "file"
           : i.kind === "text" || i.kind === "secret"), [items, filter]);
 
-  const metaLine = (i: ClipItem) => {
+  const metaLine = (i: ClipItem, revealed = false) => {
     const left = timeLeft(i.expiresAt, now);
-    if (i.kind === "text") return `${i.m.lines ?? 1} line${(i.m.lines ?? 1) === 1 ? "" : "s"} · ${left}`;
+    if (i.kind === "text" || (i.kind === "secret" && revealed)) return `${i.m.lines ?? 1} line${(i.m.lines ?? 1) === 1 ? "" : "s"} · ${left}`;
     if (i.kind === "secret") return `Hidden · ${left}`;
     return `${typeLabel(i.m.name, i.m.mime)} · ${formatBytes(i.m.size)} · ${left}`;
   };
@@ -186,6 +196,13 @@ export function Clipboard({ cryptoKey: key, theme, onToggleTheme, onLock }: {
   const platformHint = `Press ${shortcut("V")} anywhere to paste`;
   const loading = items === undefined;
   const empty = !loading && items.length === 0 && pending.length === 0;
+  // Items exist, but the chosen filter matches none of them.
+  const filterEmpty = !empty && !loading && visible.length === 0 && pending.length === 0;
+  const filterEmptyText: Record<Exclude<Filter, "all">, string> = {
+    images: "No images here yet.",
+    files: "No files here yet.",
+    text: "No text here yet.",
+  };
 
   return (
     <div className="ct-root app">
@@ -210,6 +227,8 @@ export function Clipboard({ cryptoKey: key, theme, onToggleTheme, onLock }: {
             <Button icon="upload" onClick={() => fileInput.current?.click()}>Upload file</Button>
             <Button variant="primary" icon="plus" onClick={() => setComposeOpen(true)}>New text</Button>
           </EmptyState>
+        ) : filterEmpty && filter !== "all" ? (
+          <p className="app-filter-empty">{filterEmptyText[filter]}</p>
         ) : (
           <div className="ct-grid" aria-busy={loading}>
             {pending.map((p) => (
@@ -253,7 +272,7 @@ export function Clipboard({ cryptoKey: key, theme, onToggleTheme, onLock }: {
             onQueryChange={setQuery}
             onClose={() => setPaletteOpen(false)}
             emptyText={query ? "Nothing matches that." : "Your clipboard is empty."}
-            keys={[["Esc", "Close"]]}
+            keys={[["↑↓", "Move"], ["Esc", "Close"]]}
             onSelect={(row) => { setPaletteOpen(false); setPreviewId(row.id ?? null); }}
             groups={paletteGroups(items ?? [], query, now, metaLine)}
           />
@@ -265,9 +284,10 @@ export function Clipboard({ cryptoKey: key, theme, onToggleTheme, onLock }: {
           key={preview._id}
           item={preview}
           cryptoKey={key}
-          meta={metaLine(preview)}
+          meta={(revealed) => metaLine(preview, revealed)}
           onClose={() => setPreviewId(null)}
           onCopy={() => copyItem(preview)}
+          onDownload={() => downloadItem(preview)}
           onDelete={() => deleteItem(preview)}
         />
       )}
@@ -305,9 +325,9 @@ function paletteGroups(items: ClipItem[], query: string, now: number, metaLine: 
   ];
 }
 
-function Preview({ item, cryptoKey, meta, onClose, onCopy, onDelete }: {
-  item: ClipItem; cryptoKey: CryptoKey; meta: string;
-  onClose: () => void; onCopy: () => void; onDelete: () => void;
+function Preview({ item, cryptoKey, meta, onClose, onCopy, onDownload, onDelete }: {
+  item: ClipItem; cryptoKey: CryptoKey; meta: (revealed: boolean) => string;
+  onClose: () => void; onCopy: () => void; onDownload: () => void; onDelete: () => void;
 }) {
   const [src, setSrc] = useState<string>();
   const [revealed, setRevealed] = useState(item.kind !== "secret");
@@ -353,7 +373,7 @@ function Preview({ item, cryptoKey, meta, onClose, onCopy, onDelete }: {
           animate
           kind={item.kind === "secret" ? "text" : item.kind}
           name={item.kind === "text" ? "Text" : item.m.name}
-          meta={meta}
+          meta={meta(revealed)}
           src={src ?? item.thumbSrc}
           ext={extOf(item.m.name)}
           text={isText ? (revealed ? item.plain : "•••••••• Hidden. Choose Reveal to show it.") : undefined}
@@ -366,7 +386,7 @@ function Preview({ item, cryptoKey, meta, onClose, onCopy, onDelete }: {
             <Button size="sm" variant="ghost" icon="eyeOff" onClick={() => setRevealed((r) => !r)}>{revealed ? "Hide" : "Reveal"}</Button>
           )}
           {item.kind === "image" && (
-            <Button size="sm" variant="ghost" icon="download" onClick={() => fetchPlainBlob(cryptoKey, item).then((b) => download(b, item.m.name))}>Download</Button>
+            <Button size="sm" variant="ghost" icon="download" onClick={onDownload}>Download</Button>
           )}
           <div className="ct-spacer" />
           <Button size="sm" variant="danger" icon="trash" onClick={onDelete}>Delete</Button>

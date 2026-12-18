@@ -8,6 +8,7 @@ body { background: var(--bg); }
 .app-title { margin: 0; font: 700 26px/32px var(--font-sans); letter-spacing: -0.4px; }
 .app-hint { font-size: 13px; color: var(--muted); }
 .app-usage { margin: 0; font-size: 12px; color: var(--muted); text-align: center; }
+.app-filter-empty { margin: 0; padding: var(--space-10) var(--space-4); font-size: 15px; color: var(--muted); text-align: center; }
 .app-toast { position: fixed; left: 0; right: 0; bottom: 24px; display: flex; justify-content: center; pointer-events: none; z-index: 100; }
 .app .ct-overlay { position: fixed; }
 
