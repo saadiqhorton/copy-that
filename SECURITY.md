@@ -1,6 +1,6 @@
 # Security policy
 
-Copy That is an end-to-end encrypted clipboard: items are encrypted in the browser, and the server stores only ciphertext. A problem that lets the server, another user or someone on the network read your items, change them, or sign in as you is the most important kind of report.
+Copy That is an end-to-end encrypted clipboard: item content and file names are encrypted in the browser, and the server stores only that ciphertext. The server can still see that an account exists, the sign-in email, and for each item its kind (text, secret, image or file), its stored size, and when it was added and expires. A problem that lets the server, another user or someone on the network read your items, change them, or sign in as you is the most important kind of report.
 
 ## Reporting a vulnerability
 

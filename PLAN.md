@@ -117,8 +117,8 @@ How it works:
 - **Forgot the passphrase?** Reset it: a new master key is made and existing items become
   unreadable and are deleted. You lose at most 24 hours of items.
 
-What the server can see: that you have an account, when items were added, and their encrypted
-size. Nothing else.
+What the server can see: that you have an account, your sign-in email, each item's kind (text,
+secret, image or file), when it was added and expires, and its encrypted size. Nothing else.
 
 ## Data model (Convex)
 

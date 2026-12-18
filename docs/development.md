@@ -41,7 +41,7 @@ npx playwright install chromium
 | `scripts/dev-backend.sh` | Starts and configures the local dev backend. |
 | `e2e/flow.cjs` | The end-to-end browser test. |
 | `.github/workflows/` | `ci.yml` and `images.yml`. |
-| `scripts/` | `dev-backend.sh` (above), `verify-ui.sh` (`npm run verify:ui`), `explore.sh`, `e2e-tool.sh`, `check-docs.mjs`, `check-e2e-touched.mjs`, `ensure-deps.mjs`. |
+| `scripts/` | `dev-backend.sh` (above), `verify-ui.sh` (`npm run verify:ui`), `explore.sh`, `e2e-tool.sh`, `ensure-deps.mjs`, and the checks `check-docs.mjs`, `check-e2e-touched.mjs`, `check-e2e-steps.mjs`, `check-changelog.mjs`, `check-convex.mjs` with their shared `lib/branch-changes.mjs`. |
 | `tests/` | Locator-only e2e tests and helpers, run with `npm run e2e:tool`. See "Regression tests with e2e". |
 | `e2e.config.ts`, `e2e.bugbash.config.ts` | Config for the e2e explorer and bug bash runs. |
 | `.agents/skills/e2e/` | Agent skill for the e2e tool. |
@@ -245,7 +245,7 @@ npm run verify:ui
 
 Before `dev`, `build`, `typecheck`, `test` and `e2e`, `scripts/ensure-deps.mjs` checks installed package versions against `package-lock.json`, including transitive dependencies. It runs `npm ci` if a required package is missing or an installed version differs. npm may omit optional packages for other platforms.
 
-The browser test (`e2e/flow.cjs`) drives a real browser through 39 steps. They cover sign-up and the passphrase, adding, pasting, uploading and dropping items, secret text, the text preview (starts at the top, scrolls, closes with Space), key hints, a multi-chunk file, a second device, search, download, delete, copy back, lock and unlock, Keep unlocked, the Switch link, closed sign-up, the Midnight theme, the phone layout, every screen in light and Midnight on desktop and phone, the idle lock, and passphrase reset. Any page or console error fails the run. Three steps guard against UI that says one thing and does another:
+The browser test (`e2e/flow.cjs`) drives a real browser through 39 steps. They cover sign-up and the passphrase, adding, pasting, uploading and dropping items, secret text, the text preview (starts at the top, scrolls, closes with Space), key hints, a multi-chunk file, a second device, search, download, delete, copy back, lock and unlock, Keep unlocked, the Switch link, closed sign-up, the Midnight theme, the phone layout, every screen in light and Midnight on desktop and phone, the idle lock, and passphrase reset. Any page or console error fails the run. Two steps guard against UI that says one thing and does another, and five `check:` scripts in `package.json` guard the repo itself:
 
 - "key hints on screen do what they say" presses `Ctrl K`, `Esc`, `Space` and `Ctrl V` in the live app, and reads the preview footer ("Space or Esc to close") to press each key it names. The last step fails on any key hint the screens showed that no step pressed. To add a hint, make the key work and press it in that step.
 - "every screen in light and Midnight, on desktop and phone" visits sign-in, unlock, clipboard, composer, preview and search in all four combinations. It fails on a wrong theme, horizontal scroll, or text with a contrast ratio under 3:1, and saves `e2e/out/matrix-*.png`. Add new screens and dialogs to it.

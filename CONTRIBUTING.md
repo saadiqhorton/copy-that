@@ -22,10 +22,12 @@ Open http://localhost:5173. Use `localhost`, not a LAN address, because Web Cryp
 
 Run these before you open a pull request:
 
-- `npm run verify`: docs check, e2e-touched check, typecheck, unit tests and build. Use it for any change.
+- `npm run verify`: every static check (docs, e2e steps, e2e-touched, changelog, convex caller checks), then typecheck, unit tests and build. Use it for any change. [docs/agents/commands.md](docs/agents/commands.md) lists each one.
 - `npm run verify:ui`: the same static checks, then the browser test against a fresh backend and app. This is the check that counts for changes under `src/`, `convex/`, `docker/` or `e2e/`. Keep ports 3210, 3211 and 5173 free, and install Docker first. The script can start `dockerd` for you on Linux.
 
 For docs-only changes, `npm run verify` is enough. Read the last lines of the output before you report the result.
+
+A change under `src/`, `convex/` or `index.html` needs a line under "Unreleased" in `CHANGELOG.md`. If nobody using the app can see the change (an internal rename), add a commit message line such as `Changelog-Exempt: internal rename` instead. A change a browser can observe also needs a step in `e2e/flow.cjs`, or a commit line such as `E2E-Exempt: internal rename`.
 
 ## Commits
 
