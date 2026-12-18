@@ -265,6 +265,7 @@ const BASE = process.env.BASE || 'http://localhost:5173';
     await closed('Esc in search');
     verified(...escHints);
     // The arrow keys move the highlight through the results. Enter opens the highlighted one.
+    await page.mouse.move(0, 0); // rows select on hover: a pointer resting over the list would move the highlight under the arrow keys
     await page.keyboard.press('Control+k');
     await palette.waitFor({ timeout: 5000 });
     await page.getByPlaceholder(/Search/).fill('');
@@ -280,11 +281,14 @@ const BASE = process.env.BASE || 'http://localhost:5173';
     await page.keyboard.press('ArrowUp');
     if ((await selectedIndex()) !== 0) throw new Error('ArrowUp did not move the highlight back to the first row');
     await page.keyboard.press('ArrowDown');
+    if ((await selectedIndex()) !== 1) throw new Error('the highlight moved off the second row before Enter');
     const secondTitle = (await rows.nth(1).locator('.ct-prow-title').innerText()).trim();
     await page.keyboard.press('Enter');
     const quick = page.getByRole('dialog', { name: /Preview/ });
     await quick.waitFor({ timeout: 5000 });
-    if (!((await quick.getAttribute('aria-label')) || '').includes(secondTitle)) throw new Error('Enter did not open the second row "' + secondTitle + '"');
+    // A file or secret names itself in the dialog label; a text item shows its text in the dialog body.
+    const opened = ((await quick.getAttribute('aria-label')) || '') + ' ' + (await quick.innerText());
+    if (!opened.includes(secondTitle)) throw new Error('Enter did not open the second row "' + secondTitle + '"; opened: ' + opened.slice(0, 120));
     await page.keyboard.press('Escape');
     await closed('Escape after Enter on the second row');
     verified(...arrowHints);
