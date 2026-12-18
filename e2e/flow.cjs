@@ -273,7 +273,8 @@ const BASE = process.env.BASE || 'http://localhost:5173';
     await rows.nth(1).waitFor({ timeout: 5000 }).catch(() => {});
     if ((await rows.count()) < 2) throw new Error('the arrow keys need at least two search rows to test; found ' + (await rows.count()));
     await collectHints(page);
-    const arrowHints = (await hintsOf(page, '.ct-palette-foot .ct-hint')).filter((t) => t.startsWith('\u2191\u2193'));
+    // Both forms are collected as shown hints: the footer entry ("↑↓ Move") and its bare keycap ("↑↓").
+    const arrowHints = (await hintsOf(page, '.ct-palette-foot .ct-hint, .ct-palette-foot .ct-key')).filter((t) => t.startsWith('\u2191\u2193'));
     const selectedIndex = () => palette.locator('.ct-prow').evaluateAll((els) => els.findIndex((e) => e.getAttribute('aria-selected') === 'true'));
     if ((await selectedIndex()) !== 0) throw new Error('a new search should start on the first row');
     await page.keyboard.press('ArrowDown');
