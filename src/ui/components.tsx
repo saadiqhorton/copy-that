@@ -566,10 +566,11 @@ export function CommandPalette(p: CommandPaletteProps) {
       role="dialog"
       aria-label="Search clipboard"
     >
-      <label className="ct-palette-input">
+      <div className="ct-palette-input">
         <Icon name="search" size={18} />
         <input
           autoFocus
+          aria-label="Search clipboard"
           onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {
             // Enter opens the highlighted row. The row shows an Enter keycap, so this must work.
             if (e.key === "Enter" && !e.nativeEvent.isComposing && e.nativeEvent.keyCode !== 229 && flat[sel] && p.onSelect) {
@@ -596,7 +597,7 @@ export function CommandPalette(p: CommandPaletteProps) {
         >
           Esc
         </button>
-      </label>
+      </div>
       <div className="ct-palette-body" style={p.maxHeight ? { maxHeight: p.maxHeight } : undefined}>
         {groups.map((g) => (
           <Fragment key={g.label}>

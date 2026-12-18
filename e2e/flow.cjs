@@ -403,6 +403,16 @@ const BASE = process.env.BASE || 'http://localhost:5173';
     expect401 = false;
     await c.close();
   });
+  await step('search field has its own accessible name', async () => {
+    await page.keyboard.press('Control+k');
+    const dialog = page.getByRole('dialog', { name: 'Search clipboard' });
+    await dialog.waitFor({ timeout: 5000 });
+    await page.getByRole('textbox', { name: 'Search clipboard' }).waitFor({ timeout: 5000 });
+    if (!(await dialog.getByRole('textbox', { name: 'Search clipboard' }).isVisible())) throw new Error('search field is not visible in the search dialog');
+    if ((await dialog.getByRole('button', { name: 'Close search' }).count()) !== 1) throw new Error('expected exactly one Close search button in the search dialog');
+    if ((await dialog.getByRole('textbox', { name: 'Close search' }).count()) !== 0) throw new Error('search field is named Close search');
+    await page.keyboard.press('Escape');
+  });
   await step('search with no match says so', async () => {
     await page.keyboard.press('Control+k');
     await page.getByRole('dialog', { name: 'Search clipboard' }).waitFor({ timeout: 5000 });
