@@ -1,6 +1,7 @@
 import {
   Fragment,
   useEffect,
+  useRef,
   useState,
   type ButtonHTMLAttributes,
   type ChangeEvent,
@@ -569,6 +570,12 @@ export function CommandPalette(p: CommandPaletteProps) {
   const [sel, setSel] = useState(0);
   // A new search starts on the first row again, so Enter always opens the row that is highlighted.
   useEffect(() => setSel(0), [p.query]);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  // Keep the highlighted row in view while the arrow keys move through the list.
+  useEffect(() => {
+    const row = bodyRef.current?.querySelector<HTMLElement>('[aria-selected="true"]');
+    row?.scrollIntoView({ block: "nearest" });
+  }, [sel]);
   const controlled = p.query !== undefined;
   let idx = -1;
 
@@ -584,6 +591,14 @@ export function CommandPalette(p: CommandPaletteProps) {
           autoFocus
           aria-label="Search clipboard"
           onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {
+            // ArrowDown and ArrowUp move the highlight, wrapping at both ends.
+            if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !e.nativeEvent.isComposing && flat.length > 0) {
+              e.preventDefault();
+              const step = e.key === "ArrowDown" ? 1 : -1;
+              const cur = Math.min(sel, flat.length - 1);
+              setSel((cur + step + flat.length) % flat.length);
+              return;
+            }
             // Enter opens the highlighted row. The row shows an Enter keycap, so this must work.
             if (e.key === "Enter" && !e.nativeEvent.isComposing && e.nativeEvent.keyCode !== 229 && flat[sel] && p.onSelect) {
               e.preventDefault();
@@ -610,7 +625,7 @@ export function CommandPalette(p: CommandPaletteProps) {
           Esc
         </button>
       </div>
-      <div className="ct-palette-body" style={p.maxHeight ? { maxHeight: p.maxHeight } : undefined}>
+      <div ref={bodyRef} className="ct-palette-body" style={p.maxHeight ? { maxHeight: p.maxHeight } : undefined}>
         {groups.map((g) => (
           <Fragment key={g.label}>
             <div className="ct-palette-label">{g.label}</div>
