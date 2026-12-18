@@ -22,6 +22,7 @@ Needs Node 22, npm and Docker.
 - `npm run build`: typecheck, then `vite build`.
 - `npm run check:docs`: check that commands, paths and ports named in the docs match the repo.
 - `npm run check:e2e-touched` requires changes to `e2e/flow.cjs` for changes under `src/app`, `src/ui`, `src/lib` or in `index.html`. For changes a browser cannot observe, add a commit message line such as `E2E-Exempt: internal rename`. Give at least 10 characters of explanation. CI compares pull requests with their target, pushes to main with the previous revision, and feature branches with main.
+- Explore and bug bash use the `e2e` tool (`e2e.config.ts`, `tests/`), not `e2e/flow.cjs`. Read `.agents/skills/e2e/SKILL.md` before writing or running one. It is not a merge gate; `npm run verify:ui` is.
 - `npm run verify`: all the static checks above, in one command.
 - `npm run verify:ui` runs the static checks, installs Chromium if needed and starts a fresh Convex backend and Vite. Keep ports 3210, 3211 and 5173 free. Each run cleans up its own backend, volume and Vite process and leaves your `.env.local` intact. Install Docker first. On Linux the script can start `dockerd` if your user has permission, and leaves the daemon running.
 - `BASE=http://localhost:5173 npm run e2e`: only the browser test (`e2e/flow.cjs`), against an app you already started. CI uses this. Prefer `verify:ui`.
