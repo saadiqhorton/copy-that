@@ -52,5 +52,5 @@ export function branchChanges(name, args = process.argv.slice(2)) {
     const line = git('log', ...(firstPush ? ['HEAD'] : [`${base}..HEAD`]), '--format=%B').split('\n').find((l) => re.test(l))
     return line ? line.replace(new RegExp(`^${key}:\\s*`, 'i'), '') : ''
   }
-  return { changed, exemption }
+  return { changed, exemption, base, firstPush }
 }

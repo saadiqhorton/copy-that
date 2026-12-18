@@ -10,6 +10,7 @@
 // No dependencies.
 // Usage: node scripts/check-changelog.mjs [--base <git rev>] [--file <path>]
 //   (same base rules as check-e2e-touched; --file checks another file's format only, to prove the check)
+import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { branchChanges } from './lib/branch-changes.mjs'
 
@@ -17,7 +18,7 @@ const ORDER = ['Added', 'Changed', 'Deprecated', 'Removed', 'Fixed', 'Security']
 
 // Returns a list of "line N: problem" strings. Empty means the format is consistent.
 export function formatProblems(text) {
-  const lines = text.split('\n')
+  const lines = text.split(/\r?\n/)
   const problems = []
   const bad = (n, msg) => problems.push(`line ${n}: ${msg}`)
   const first = lines.findIndex((l) => l.trim())
@@ -98,10 +99,20 @@ if (fileFlag > 0) {
 const APP = [/^src\/(?!.*\.test\.tsx?$)/, /^convex\/(?!_generated\/)/, /^index\.html$/]
 const FILE = 'CHANGELOG.md'
 
-const { changed, exemption } = branchChanges('check-changelog')
+const { changed, exemption, base, firstPush } = branchChanges('check-changelog')
 const app = [...changed].filter((f) => APP.some((re) => re.test(f)))
-if (!app.length || changed.has(FILE)) {
-  console.log(`changelog OK (${app.length ? `${FILE} changed with ${app.length} app file(s)` : 'no app files changed'})`)
+
+// The "- " lines under "## [Unreleased]". An edit elsewhere in the file (a typo in an old release) is not a new entry.
+const unreleased = (text) => {
+  const m = /^## \[Unreleased\][^\n]*\r?\n([\s\S]*?)(?=^## |^\[[^\]]+\]:\s|(?![\s\S]))/m.exec(text)
+  return (m ? m[1] : '').split(/\r?\n/).filter((l) => /^- /.test(l)).map((l) => l.trim())
+}
+const baseText = firstPush ? '' : (() => { try { return execFileSync('git', ['show', `${base}:${FILE}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }) } catch { return '' } })()
+const before = new Set(unreleased(baseText))
+const added = unreleased(readFileSync(FILE, 'utf8')).filter((l) => !before.has(l))
+
+if (!app.length || (changed.has(FILE) && added.length)) {
+  console.log(`changelog OK (${app.length ? `${added.length} new line(s) under Unreleased for ${app.length} app file(s)` : 'no app files changed'})`)
   process.exit(0)
 }
 const exempt = exemption('Changelog-Exempt')
@@ -109,7 +120,7 @@ if (exempt) {
   console.log(`changelog OK (exempt: ${exempt})`)
   process.exit(0)
 }
-console.error(`check-changelog: this branch changes the app but not ${FILE}:`)
+console.error(`check-changelog: this branch changes the app but adds no new line under "Unreleased" in ${FILE}${changed.has(FILE) ? ' (it edits the file elsewhere)' : ''}:`)
 for (const f of app) console.error(`  ${f}`)
 console.error(`
 What to do:
