@@ -1,6 +1,8 @@
 node_modules
 dist
 .env
+.env.*
+!.env.example
 .env.local
 *.log
 docker/certs/*.crt
@@ -19,3 +21,11 @@ node_modules/
 .e2e/logs/
 .e2e/videos/
 .e2e/bugbash/
+playwright-report/
+test-results/
+
+# Local tooling and backups. A backup from the README holds sign-in keys, so it must not be committed.
+.claude/worktrees/
+.claude/settings.local.json
+copy-that-data.tgz
+*.tgz
