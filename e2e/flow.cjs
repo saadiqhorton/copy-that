@@ -19,8 +19,10 @@ const BASE = process.env.BASE || 'http://localhost:5173';
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, permissions: ['clipboard-read', 'clipboard-write'] });
   const page = await ctx.newPage();
   const errs = [];
+  // Set only while a step sends bad credentials on purpose: the browser logs the server's 401 as a console error.
+  let expect401 = false;
   page.on('pageerror', e => errs.push('pageerror: ' + e.message));
-  page.on('console', m => { if (m.type() === 'error') errs.push('console: ' + m.text()); });
+  page.on('console', m => { if (m.type() === 'error' && !(expect401 && /status of 401/.test(m.text()))) errs.push('console: ' + m.text()); });
   let steps = 0;
   const step = async (name, fn) => { try { await fn(); steps++; console.log('ok  ', name); } catch (e) { console.log('FAIL', name, '-', e.message.split('\n')[0]); await page.screenshot({ path: path.join(OUT, 'fail.png') }); throw e; } };
   const email = 'owner@example.com', password = 'correct-horse-1', pass = 'my clipboard passphrase';
@@ -28,7 +30,7 @@ const BASE = process.env.BASE || 'http://localhost:5173';
   // New contexts get the same page/console error watch as the main page, so errors there fail the run too.
   const watch = (p) => {
     p.on('pageerror', e => errs.push('pageerror: ' + e.message));
-    p.on('console', m => { if (m.type() === 'error') errs.push('console: ' + m.text()); });
+    p.on('console', m => { if (m.type() === 'error' && !(expect401 && /status of 401/.test(m.text()))) errs.push('console: ' + m.text()); });
   };
   const newPage = async (opts = {}) => {
     const c = await browser.newContext(opts);
@@ -68,11 +70,28 @@ const BASE = process.env.BASE || 'http://localhost:5173';
     await page.goto(BASE);
     await page.getByRole('heading', { name: 'Set up your clipboard' }).waitFor({ timeout: 15000 });
   });
+  await step('sign-up refuses a password under 10 characters', async () => {
+    await page.getByLabel('Email').fill(email);
+    await page.getByLabel('Password').fill('short');
+    await page.getByRole('button', { name: 'Create account' }).click();
+    if (!(await page.getByLabel('Password').evaluate((el) => el.validity.tooShort))) throw new Error('short password was not flagged');
+    await page.getByRole('heading', { name: 'Set up your clipboard' }).waitFor({ timeout: 5000 });
+  });
   await step('create owner account', async () => {
     await page.getByLabel('Email').fill(email);
     await page.getByLabel('Password').fill(password);
     await page.getByRole('button', { name: 'Create account' }).click();
     await page.getByRole('heading', { name: 'Create your clipboard passphrase' }).waitFor({ timeout: 15000 });
+  });
+  await step('passphrase screen refuses a short or mismatched passphrase', async () => {
+    await page.getByLabel('Passphrase', { exact: true }).fill('too short');
+    await page.getByLabel('Type it again').fill('too short');
+    await page.getByRole('button', { name: 'Create passphrase' }).click();
+    await page.getByText('Use at least 12 characters.').waitFor({ timeout: 5000 });
+    await page.getByLabel('Passphrase', { exact: true }).fill(pass);
+    await page.getByLabel('Type it again').fill(pass + ' typo');
+    await page.getByRole('button', { name: 'Create passphrase' }).click();
+    await page.getByText("Those don't match.").waitFor({ timeout: 5000 });
   });
   await step('create passphrase', async () => {
     await page.getByLabel('Passphrase', { exact: true }).fill(pass);
@@ -354,6 +373,43 @@ const BASE = process.env.BASE || 'http://localhost:5173';
     await p.getByLabel('Email').waitFor();
     await c.close();
   });
+  await step('sign-in with a wrong password or unknown email shows an error and stays put', async () => {
+    const { c, p } = await newPage({ viewport: { width: 1280, height: 860 } });
+    await p.goto(BASE);
+    await p.getByRole('heading', { name: 'Your clipboard, everywhere' }).waitFor({ timeout: 15000 });
+    expect401 = true;
+    for (const [mail, pw] of [[email, 'not-the-password-1'], ['nobody@example.com', password]]) {
+      await p.getByLabel('Email').fill(mail);
+      await p.getByLabel('Password').fill(pw);
+      await p.getByRole('button', { name: 'Sign in', exact: true }).click();
+      await p.locator('.ct-field-error').waitFor({ timeout: 15000 });
+      await p.getByRole('heading', { name: 'Your clipboard, everywhere' }).waitFor({ timeout: 5000 });
+      if (await p.getByRole('heading', { name: 'Welcome back' }).count()) throw new Error('signed in with bad credentials');
+    }
+    expect401 = false;
+    await c.close();
+  });
+  await step('search with no match says so', async () => {
+    await page.keyboard.press('Control+k');
+    await page.getByRole('dialog', { name: 'Search clipboard' }).waitFor({ timeout: 5000 });
+    await page.getByPlaceholder(/Search/).fill('zzz-no-such-item');
+    await page.getByText('Nothing matches that.').waitFor({ timeout: 5000 });
+    await page.keyboard.press('Escape');
+  });
+  await step('forgot-passphrase screen refuses a short passphrase and Cancel goes back', async () => {
+    const { c, p } = await newPage({ viewport: { width: 1280, height: 860 } });
+    await signInUI(p);
+    await p.getByRole('button', { name: 'Forgot your passphrase?' }).click();
+    await p.getByRole('heading', { name: 'Reset your passphrase' }).waitFor({ timeout: 5000 });
+    await p.getByLabel('New passphrase').fill('short');
+    await p.getByRole('button', { name: 'Delete items and reset' }).click();
+    await p.getByText('Use at least 12 characters.').waitFor({ timeout: 5000 });
+    await p.getByRole('button', { name: 'Cancel' }).click();
+    await p.getByRole('heading', { name: 'Welcome back' }).waitFor({ timeout: 5000 });
+    await unlockUI(p); // nothing was reset: the old passphrase still works
+    await p.getByText('pasted hello world').first().waitFor({ timeout: 15000 });
+    await c.close();
+  });
   await step('keep unlocked survives a reload until Lock is pressed', async () => {
     const { c, p } = await newPage({ viewport: { width: 1280, height: 860 } });
     await signInUI(p);
@@ -477,6 +533,11 @@ const BASE = process.env.BASE || 'http://localhost:5173';
       await p.getByRole('button', { name: 'Sign in', exact: true }).click();
       await p.getByRole('heading', { name: 'Welcome back' }).waitFor({ timeout: 15000 });
       await at('unlock');
+      await p.getByRole('button', { name: 'Forgot your passphrase?' }).click();
+      await p.getByRole('heading', { name: 'Reset your passphrase' }).waitFor({ timeout: 5000 });
+      await at('reset passphrase');
+      await p.getByRole('button', { name: 'Cancel' }).click();
+      await p.getByRole('heading', { name: 'Welcome back' }).waitFor({ timeout: 5000 });
       await unlockUI(p);
       await p.getByText('pasted hello world').first().waitFor({ timeout: 15000 });
       await at('clipboard');
