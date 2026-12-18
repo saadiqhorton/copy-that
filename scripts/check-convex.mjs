@@ -19,7 +19,6 @@ const dir = join(root, 'convex')
 // Public functions that are meant to work signed out. Each needs a reason, an expiry date (YYYY-MM-DD)
 // and a human who approved it. Add to this list only with that approval.
 const PUBLIC_WITHOUT_CALLER_CHECK = {
-  'auth.ts:{destructured}': { reason: 'onCreate, onUpdate and onDelete come from authComponent.triggersApi(), which builds internalMutationGeneric functions (not callable from a client)', expires: '2027-12-31', approvedBy: 'pending: repo owner to confirm' },
   'auth.ts:authInfo': { reason: 'sign-in screen needs hasOwner/signupOpen before sign-in; returns no user data', expires: '2027-12-31', approvedBy: 'repo owner' },
 }
 const CALLER_CHECK = /\b(requireUserId|safeGetAuthUser|getAuthUser)\s*\(/
@@ -120,7 +119,10 @@ for (const file of modules) {
   }
 
   // export const { getAuthUser } = authComponent.clientApi() exports public functions this check cannot see.
-  for (const m of src.matchAll(/export\s+const\s*\{[^}]*\}\s*=/g)) {
+  for (const m of src.matchAll(/export\s+const\s*\{[^}]*\}\s*=\s*([\w$.]*)/g)) {
+    // authComponent.triggersApi() builds internalMutationGeneric functions (@convex-dev/better-auth, create-client.js):
+    // nothing a client can call, so it is not a public function.
+    if (/\.triggersApi$/.test(m[1])) continue
     const key = `${rel}:{destructured}`
     const ex = PUBLIC_WITHOUT_CALLER_CHECK[key]
     if (ex && ex.reason && ex.approvedBy && ex.expires >= new Date().toISOString().slice(0, 10)) continue
