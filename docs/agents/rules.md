@@ -20,7 +20,7 @@ When a rule is broken and nothing catches it, add a check, then add the row here
 | Crypto formats and bindings hold (CTB2, AAD, meta IDs) | `npm test` (CI) |
 | TypeScript strict, no type errors | `npm run typecheck` (CI) |
 | Docker images build | CI e2e job, `images.yml` |
-| Public Convex functions check the caller | `npm run check:convex` (a name-level check: that the check is the right one for the data touched, and that data is looked up by the caller's `userId`, stays review) |
+| Public Convex functions check the caller | `npm run check:convex` (it proves the call is in the function body, found through any import alias or export form. It does not prove the result is used, that it is the right check for the data touched, or that data is looked up by the caller's `userId`; those stay review) |
 | No plaintext, keys or secrets leave the browser or reach logs | Review only |
 | `convex/_generated/` lists every Convex module (a new or removed file needs `npx convex codegen`) | `npm run check:convex`. Changes to a function's arguments or to `schema.ts` that keep the module list are still review only |
 | Docs describe behavior correctly (beyond names, paths and ports) | Review only |
