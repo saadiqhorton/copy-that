@@ -34,7 +34,7 @@ for (const f of portSources) {
 }
 
 const ROOT_FILES = ['package.json', 'vite.config.ts', 'docker-compose.yml', 'docker-compose.https.yml',
-  '.env.example', 'AGENTS.md', 'CHANGELOG.md', 'PLAN.md', 'README.md', 'e2e.config.ts', 'e2e.bugbash.config.ts']
+  '.env.example', 'AGENTS.md', 'CHANGELOG.md', 'README.md', 'e2e.config.ts', 'e2e.bugbash.config.ts']
 const DIRS = ['src/', 'convex/', 'docker/', 'scripts/', 'e2e/', 'tests/', 'docs/', 'design/', 'public/', '.github/', '.agents/']
 const looksRepoPath = (p) => DIRS.some((d) => p.startsWith(d)) || ROOT_FILES.includes(p)
 

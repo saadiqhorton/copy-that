@@ -30,7 +30,7 @@ Every setup, dev, test and check command, with when to use each, is in [docs/age
 - `docker/`: `server.Dockerfile`, `web.Dockerfile`, `Caddyfile`, `server-entrypoint.sh`, `bootstrap-jwks.mjs`, `certs/` (optional proxy CA, git-ignored `.crt` files).
 - `scripts/`: `dev-backend.sh` (dev backend), `verify-ui.sh` (`verify:ui`), `explore.sh` (`explore`), `e2e-tool.sh` (`e2e:tool`), `ensure-deps.mjs`, the `check-*.mjs` checks (`lib/branch-changes.mjs` is their shared base logic).
 - `e2e/flow.cjs` (the merge-gate browser test), `tests/` and `e2e.config.ts`, `e2e.bugbash.config.ts` (the `e2e` tool: regression tests and explore), `.agents/skills/e2e/` (its agent skill).
-- `design/` (notes and tokens), `docs/` (development guide, hosted plan, `docs/agents/` with `commands.md` and `rules.md`), `PLAN.md` (product plan), `CHANGELOG.md`.
+- `design/` (notes and tokens), `docs/` (development guide, `docs/agents/` with `commands.md` and `rules.md`), `CHANGELOG.md`.
 
 ## Hard rules
 

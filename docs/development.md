@@ -48,7 +48,7 @@ npx playwright install chromium
 | `design/` | Design notes and tokens. |
 | `docs/agents/` | The full command list (`commands.md`) and the rule table with what enforces each rule (`rules.md`), for agents. `AGENTS.md` points here. |
 | `.env.example` | Settings for the Docker stack (not for dev). |
-| `PLAN.md`, `CHANGELOG.md` | Product plan and release notes. |
+| `CHANGELOG.md` | Release notes. |
 
 ## How requests flow
 
@@ -325,7 +325,7 @@ Both images build, and the full stack built from them passes the e2e test (`BASE
 
 ## Encryption in brief
 
-Everything is encrypted in the browser. A key made from your passphrase (Argon2id) wraps a random master key. Items, file names and files are encrypted with the master key using AES-256-GCM, so the server stores only ciphertext. The code is in `src/crypto/`: `index.ts` (keys, items, file chunks), `kdf.ts` and `argon2.worker.ts` (Argon2id), and `crypto.test.ts`. The full design is in [PLAN.md](../PLAN.md). Browsers only offer Web Crypto on HTTPS or `localhost`, so open dev at `localhost`, not a LAN address.
+Everything is encrypted in the browser. A key made from your passphrase (Argon2id) wraps a random master key. Items, file names and files are encrypted with the master key using AES-256-GCM, so the server stores only ciphertext. The code is in `src/crypto/`: `index.ts` (keys, items, file chunks), `kdf.ts` and `argon2.worker.ts` (Argon2id), and `crypto.test.ts`. Browsers only offer Web Crypto on HTTPS or `localhost`, so open dev at `localhost`, not a LAN address.
 
 ## Troubleshooting
 

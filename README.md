@@ -194,10 +194,6 @@ npm run dev
 
 Open http://localhost:5173. See [docs/development.md](docs/development.md) for the repo layout, tests, Docker builds, CI and troubleshooting.
 
-## Status
+## License
 
-The self-hosted version comes first. A free hosted version is planned. Rate limiting will arrive with it.
-
-Copy That is released under the [MIT License](LICENSE).
-
-See [PLAN.md](PLAN.md) and [design/DESIGN.md](design/DESIGN.md).
+Copy That is released under the [MIT License](LICENSE). The visual system is described in [design/DESIGN.md](design/DESIGN.md).
