@@ -19,7 +19,8 @@
     "check:docs": "node scripts/check-docs.mjs",
     "check:e2e-touched": "node scripts/check-e2e-touched.mjs",
     "verify": "npm run check:docs && npm run check:e2e-touched && npm run typecheck && npm test && npm run build",
-    "verify:ui": "npm run verify && bash scripts/verify-ui.sh"
+    "verify:ui": "npm run verify && bash scripts/verify-ui.sh",
+    "test:e2e": "e2e run"
   },
   "dependencies": {
     "@convex-dev/better-auth": "^0.13.1",
@@ -32,10 +33,13 @@
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
+    "@e2e-dev/core": "^0.26.1",
+    "@e2e-dev/web": "^0.17.2",
     "@types/node": "^26.6.12",
     "@types/react": "^18.3.33",
     "@types/react-dom": "^18.3.7",
     "@vitejs/plugin-react": "^6.3.1",
+    "e2e": "^0.26.1",
     "playwright": "1.63.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.4",
