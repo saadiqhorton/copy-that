@@ -4,12 +4,38 @@ import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
 
 // Explore and bug bash only. The deterministic gate is e2e/flow.cjs (npm run verify:ui).
 // The model is Ollama Cloud over its OpenAI-compatible API. Ollama Cloud has no structured outputs
-// and no tool_choice, so supportsStructuredOutputs stays off. Set OLLAMA_API_KEY to your key.
+// and no tool_choice. Set OLLAMA_API_KEY to your key.
 // Use throwaway data only: the model sees the page as text and sometimes as screenshots.
+// Ollama Cloud ignores response_format json_schema and answers in prose, which made explore's planner
+// (a structured call) fail intermittently and abort runs after one step. It does honor json_object, so
+// this rewrites each json_schema request to json_object and puts the schema into a system message.
+// The request body is only reshaped, never logged.
+const jsonSchemaAsPrompt: typeof fetch = async (input, init) => {
+  if (typeof init?.body === 'string' && init.body.includes('"json_schema"')) {
+    try {
+      const body = JSON.parse(init.body);
+      const schema = body.response_format?.json_schema?.schema;
+      if (body.response_format?.type === 'json_schema' && schema && Array.isArray(body.messages)) {
+        body.response_format = { type: 'json_object' };
+        body.messages = [
+          { role: 'system', content: 'Reply with exactly one JSON object and no other text. It must match this JSON schema: ' + JSON.stringify(schema) },
+          ...body.messages,
+        ];
+        return fetch(input, { ...init, body: JSON.stringify(body) });
+      }
+    } catch {
+      // not JSON: send it unchanged
+    }
+  }
+  return fetch(input, init);
+};
+
 const ollama = createOpenAICompatible({
   name: 'ollama-cloud',
   baseURL: process.env.OLLAMA_BASE_URL ?? 'https://ollama.com/v1',
   apiKey: process.env.OLLAMA_API_KEY,
+  supportsStructuredOutputs: true, // makes the SDK send json_schema, which jsonSchemaAsPrompt rewrites
+  fetch: jsonSchemaAsPrompt,
 });
 
 export default {

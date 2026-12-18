@@ -189,6 +189,20 @@ const BASE = process.env.BASE || 'http://localhost:5173';
     if (t !== secret) throw new Error('clipboard has ' + JSON.stringify(t));
     await page.keyboard.press('Escape');
   });
+  await step('search never shows or matches the text of a secret item', async () => {
+    // The step above leaves one secret item whose text is "S3cret-token-9f2a". Search lists items by
+    // name, and a secret's name is "Secret text"; it must not match, show, or leak what it holds.
+    await page.keyboard.press('Control+k');
+    const palette = page.getByRole('dialog', { name: 'Search clipboard' });
+    await palette.waitFor({ timeout: 5000 });
+    await page.getByPlaceholder(/Search/).fill('S3cret-token');
+    await palette.getByText('Nothing matches that.').waitFor({ timeout: 5000 });
+    if (await palette.getByText('S3cret-token').count()) throw new Error('secret text shown in search');
+    await page.getByPlaceholder(/Search/).fill('Secret text');
+    await palette.getByText('Secret text', { exact: true }).first().waitFor({ timeout: 5000 });
+    if (await palette.getByText('S3cret-token').count()) throw new Error('secret text shown in search results');
+    await page.keyboard.press('Escape');
+  });
   await step('long text preview starts at the top, scrolls, and Space closes it', async () => {
     const long = Array.from({ length: 83 }, (_, i) => 'Scroll check line ' + (i + 1)).join('\n');
     await page.getByRole('button', { name: 'New text' }).first().click();
