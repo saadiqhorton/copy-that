@@ -48,7 +48,8 @@ Before `dev`, `build`, `typecheck`, `test` and `e2e`, `scripts/ensure-deps.mjs` 
 - `src/lib/`: auth client, formatting, theme. `src/ui/`: shared components and design tokens (`tokens.css`).
 - `convex/`: `schema.ts`, `auth.ts`, `auth.config.ts`, `http.ts`, `items.ts`, `vault.ts`, `crons.ts`, `lib/auth.ts` (`requireUserId`), `lib/config.ts` (instance settings), `_generated/` (committed).
 - `docker/`: `server.Dockerfile`, `web.Dockerfile`, `Caddyfile`, `server-entrypoint.sh`, `bootstrap-jwks.mjs`.
-- `scripts/dev-backend.sh`, `e2e/flow.cjs`, `design/` (notes and tokens), `PLAN.md` (product plan), `CHANGELOG.md`.
+- `scripts/`: `dev-backend.sh`, `verify-ui.sh`, `ensure-deps.mjs`, the `check-*.mjs` checks (`lib/branch-changes.mjs` is their shared base logic), `e2e-tool.sh` and `explore.sh` (the `e2e` tool, see above).
+- `e2e/flow.cjs` (the merge-gate browser test), `tests/` and `e2e.config.ts`, `e2e.bugbash.config.ts` (the `e2e` tool: regression tests and explore), `.agents/skills/e2e/` (its agent skill), `design/` (notes and tokens), `PLAN.md` (product plan), `CHANGELOG.md`.
 
 ## Hard rules
 
@@ -85,6 +86,8 @@ When a rule is broken and nothing catches it, add a check, then add the row here
 | The browser test can be run with one command, with no Docker daemon, backend or dev server set up by hand | `npm run verify:ui` (`scripts/verify-ui.sh` starts `dockerd`, Chromium, a fresh backend and Vite) |
 | `e2e/flow.cjs` steps have unique names, wait for downloads only through `downloadAfter()` and reach the preview's action buttons only through `previewAction()` | `npm run check:e2e-steps` |
 | A failed e2e step leaves `e2e/out/fail.png` even when a stray promise rejects | `unhandledRejection` handler in `e2e/flow.cjs` (exercised only by a real failure) |
+| A user-visible change comes with a `CHANGELOG.md` line | `npm run check:changelog` (CI), unless a commit says `Changelog-Exempt: <reason of at least 10 characters>` |
+| Every `check:*` script and every file in `scripts/` is documented, and CI runs `npm run verify` so it cannot list different checks | `npm run check:docs` (CI) |
 | A UI change comes with a browser test step | `npm run check:e2e-touched` (CI), unless a commit says `E2E-Exempt: <reason of at least 10 characters>` |
 | Every key hint the UI shows (`Esc`, `Space`, `Ctrl K`, ...) is pressed in the live app and does what it says | e2e steps "key hints on screen do what they say" and "every key hint on screen was pressed by a step above" |
 | Every screen works in light and Midnight, on desktop and phone: theme applied, no horizontal scroll, readable text | e2e step "every screen in light and Midnight, on desktop and phone" |

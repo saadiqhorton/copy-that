@@ -223,7 +223,7 @@ Type check of the whole project:
 npm run typecheck
 ```
 
-Everything in one command (docs check, e2e-touched check, typecheck, unit tests, build):
+Everything in one command (every `check:*` script in `package.json`, typecheck, unit tests, build). CI runs this same command:
 
 ```bash
 npm run verify
@@ -243,6 +243,10 @@ The browser test (`e2e/flow.cjs`) drives a real browser through 28 steps: sign-u
 
 - "key hints on screen do what they say" presses `Ctrl K`, `Esc`, `Space` and `Ctrl V` in the live app, and reads the preview footer ("Space or Esc to close") to press each key it names. The last step fails on any key hint the screens showed that no step pressed. To add a hint, make the key work and press it in that step.
 - "every screen in light and Midnight, on desktop and phone" visits sign-in, unlock, clipboard, composer, preview and search in all four combinations. It fails on a wrong theme, horizontal scroll, or text with a contrast ratio under 3:1, and saves `e2e/out/matrix-*.png`. Add new screens and dialogs to it.
+- `npm run check:docs` checks that the npm scripts, repo paths and ports the docs name exist, that every `check:*` script and every file in `scripts/` is documented, and that CI runs `npm run verify`.
+- `npm run check:e2e-steps` checks how `e2e/flow.cjs` is written. It fails on a duplicate step name, on a bare download wait (use `downloadAfter()`), and on Reveal or Hide found through the dialog (use `previewAction()`).
+- `npm run check:changelog` requires a change to `CHANGELOG.md` for changes under `src/` (except tests), `convex/` (except `_generated/`) or in `index.html`. Add a commit message line such as `Changelog-Exempt: internal rename` when nobody using the app can see the change.
+- `npm run check:convex` requires every public Convex query, mutation and action to call `requireUserId` or `authComponent.safeGetAuthUser`, and `convex/_generated/api.d.ts` to list every module in `convex/`.
 - `npm run check:e2e-touched` requires changes to `e2e/flow.cjs` for changes under `src/app`, `src/ui`, `src/lib` or in `index.html`. For changes a browser cannot observe, add a commit message line such as `E2E-Exempt: internal rename`. Give at least 10 characters of explanation. CI compares pull requests with their target, pushes to main with the previous revision, and feature branches with main.
 
 To run only the browser test against an app that is already running (CI does this against the Docker stack), it needs a backend with no owner account yet:
@@ -309,7 +313,7 @@ Both images build, and the full stack built from them passes the e2e test (`BASE
 
 ## CI and image publishing
 
-`.github/workflows/ci.yml` runs on every push and pull request. The `check` job runs `npm ci`, `npm run check:docs`, `npm run check:e2e-touched`, `npm run typecheck`, `npm test` and `vite build` on Node 22. The `e2e` job builds the Docker stack from source, waits for the server to be healthy, and runs `npm run e2e` against it; on failure it uploads `e2e/out/` and the compose logs. The e2e test fails on any page or console error, even when every step passes. CI does not check that `convex/_generated` is up to date. Do that yourself.
+`.github/workflows/ci.yml` runs on every push and pull request. The `check` job runs `npm ci` and `npm run verify` on Node 22, so it runs the same checks as a local run. The `e2e` job builds the Docker stack from source, waits for the server to be healthy, and runs `npm run e2e` against it; on failure it uploads `e2e/out/` and the compose logs. The e2e test fails on any page or console error, even when every step passes. `npm run check:convex` catches a Convex module missing from `convex/_generated`. It does not notice a changed function signature or schema: run `npx convex codegen` yourself.
 
 `.github/workflows/images.yml` runs on pushes to `main`, on tags that start with `v`, and by hand. It builds the server and web images for amd64 and arm64 and pushes them to `ghcr.io/<owner>/copy-that-server` and `ghcr.io/<owner>/copy-that-web`. Tags are `latest` (from `main` only), the version and major.minor (from `v*` tags), and the commit SHA.
 
