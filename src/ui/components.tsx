@@ -425,6 +425,18 @@ export function FileIcon(p: FileIconProps) {
   );
 }
 
+// Accessible name for a card. Text cards add the first non-empty line of their
+// text so each one is announced differently. Secret text never passes `text`,
+// so its label stays "Preview Secret text".
+function itemCardLabel(p: ItemCardProps, kind: ItemKind): string {
+  const base = "Preview " + (p.name || "item");
+  if (kind !== "text" || !p.text) return base;
+  const line = p.text.split("\n").map((s) => s.trim()).find((s) => s.length > 0);
+  if (!line) return base;
+  const cut = line.length > 40 ? line.slice(0, 40).trimEnd() + "…" : line;
+  return base + ": " + cut;
+}
+
 export function ItemCard(p: ItemCardProps) {
   const kind = p.kind || "file";
   let top: ReactNode = null;
@@ -479,7 +491,7 @@ export function ItemCard(p: ItemCardProps) {
       className="ct-card"
       onClick={p.onOpen}
       onKeyDown={onKeyDown}
-      aria-label={"Preview " + (p.name || "item")}
+      aria-label={itemCardLabel(p, kind)}
     >
       {top}
       {p.progress != null ? (

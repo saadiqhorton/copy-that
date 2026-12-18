@@ -420,6 +420,11 @@ const BASE = process.env.BASE || 'http://localhost:5173';
     await page.getByText('Nothing matches that.').waitFor({ timeout: 5000 });
     await page.keyboard.press('Escape');
   });
+  await step('text cards have different accessible names', async () => {
+    await page.getByRole('button', { name: 'Preview Text: pasted hello world', exact: true }).waitFor({ timeout: 10000 });
+    await page.getByRole('button', { name: 'Preview Text: ssh deploy@203.0.113.7 -p 2222', exact: true }).waitFor({ timeout: 10000 });
+    if (await page.getByRole('button', { name: 'Preview Text', exact: true }).count()) throw new Error('a text card still has the plain name "Preview Text"');
+  });
   await step('forgot-passphrase screen refuses a short passphrase and Cancel goes back', async () => {
     const { c, p } = await newPage({ viewport: { width: 1280, height: 860 } });
     await signInUI(p);
