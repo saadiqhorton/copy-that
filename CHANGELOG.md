@@ -1,26 +1,26 @@
 # Changelog
 
-All notable changes to Copy That are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+All notable changes to Copy That are listed here.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-### Changed
+### Added
 
-- `npm run e2e:tool` runs locator-only regression tests written for the e2e tool (`tests/regressions`) on a fresh backend. They are not a merge gate.
-- Browser test checks that search never shows or matches the text of a secret item.
-- `npm run explore` runs an AI explorer against the live app (e2e, Ollama Cloud) to hunt for defects. It is not a merge gate.
-- Browser test covers short sign-up and passphrase input, wrong sign-in credentials, empty search results, and the reset-passphrase screen (including Cancel) in all four theme and device combinations.
+- Search results can be moved with the arrow keys (↑ and ↓). (#8)
 
 ### Fixed
 
-- The search field is announced as a search field, not as "Close search". Text cards have their own names. Search results can be moved with the arrow keys.
-- A filter with no matching items says so. The secret preview caption changes when it is revealed, and image downloads from the preview show a toast.
-- Preview focus stays inside the dialog and returns on close. Preview actions remain reachable on short landscape screens.
-- Confirming a character with an input method editor no longer opens a search result.
-- Long text previews now scroll and start at the top.
-- Space now closes the preview, as the hint says.
-- The search box footer now lists only Esc. It used to promise arrow keys, Enter, Space and Delete, which did nothing there.
-- Enter in the search box now opens the highlighted result, as the Enter keycap on that row says.
+- The search field is announced as a search field, not as "Close search". Text cards have their own names for screen readers. (#8)
+- A filter with no matching items now says so, instead of showing a blank list. (#8)
+- The secret preview caption changes when the secret is revealed or hidden again. (#8)
+- Downloading from an image preview now shows a confirmation. (#8)
+- Preview focus stays inside the dialog and returns on close. Preview actions remain reachable on short landscape screens. (#7)
+- Confirming a character with an input method editor no longer opens a search result. (#7)
+- Long text previews now scroll and start at the top. (#7)
+- Space now closes the preview, as the hint says. (#7)
+- The search box footer lists only keys that work. Enter in the search box now opens the highlighted result, as the Enter keycap on that row says. (#7)
 
 ## [0.1.0] - 2026-12-17
 
