@@ -17,8 +17,6 @@ All notable changes to Copy That are listed here. The format follows [Keep a Cha
 - A filter with no matching items says so. The secret preview caption changes when it is revealed, and image downloads from the preview show a toast.
 - Preview focus stays inside the dialog and returns on close. Preview actions remain reachable on short landscape screens.
 - Confirming a character with an input method editor no longer opens a search result.
-- Browser verification preserves local credentials and isolates its Docker resources.
-- CI checks UI changes pushed to main against the previous revision. Dependency checks include transitive packages.
 - Long text previews now scroll and start at the top.
 - Space now closes the preview, as the hint says.
 - The search box footer now lists only Esc. It used to promise arrow keys, Enter, Space and Delete, which did nothing there.
