@@ -351,6 +351,19 @@ const BASE = process.env.BASE || 'http://localhost:5173';
     if (r < 400) throw new Error('sign-up allowed: ' + r);
     await c3.close();
   });
+  await step('Quick Look caption follows Reveal and Hide', async () => {
+    await page.getByRole('button', { name: 'Preview Secret text' }).first().click();
+    const dlg = page.getByRole('dialog', { name: /Preview/ });
+    await dlg.waitFor({ timeout: 5000 });
+    await dlg.getByText(/Hidden/).first().waitFor({ timeout: 5000 });
+    await page.getByRole('button', { name: 'Reveal' }).click(); // sits just below the dialog
+    await dlg.getByText('S3cret-token-9f2a').waitFor({ timeout: 5000 });
+    if (await dlg.getByText(/Hidden ·/).count()) throw new Error('caption still says Hidden after Reveal');
+    await page.getByRole('button', { name: 'Hide', exact: true }).click();
+    await dlg.getByText(/Hidden ·/).first().waitFor({ timeout: 5000 });
+    await page.keyboard.press('Escape');
+    await dlg.waitFor({ state: 'hidden', timeout: 5000 });
+  });
   await step('Midnight theme toggle', async () => {
     const read = () => page.evaluate(() => ({ theme: document.documentElement.dataset.theme, bg: getComputedStyle(document.body).backgroundColor, stored: localStorage.getItem('copy-that-theme') }));
     const before = await read();

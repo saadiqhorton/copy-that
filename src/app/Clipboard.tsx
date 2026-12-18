@@ -175,9 +175,9 @@ export function Clipboard({ cryptoKey: key, theme, onToggleTheme, onLock }: {
         : filter === "files" ? i.kind === "file"
           : i.kind === "text" || i.kind === "secret"), [items, filter]);
 
-  const metaLine = (i: ClipItem) => {
+  const metaLine = (i: ClipItem, revealed = false) => {
     const left = timeLeft(i.expiresAt, now);
-    if (i.kind === "text") return `${i.m.lines ?? 1} line${(i.m.lines ?? 1) === 1 ? "" : "s"} · ${left}`;
+    if (i.kind === "text" || (i.kind === "secret" && revealed)) return `${i.m.lines ?? 1} line${(i.m.lines ?? 1) === 1 ? "" : "s"} · ${left}`;
     if (i.kind === "secret") return `Hidden · ${left}`;
     return `${typeLabel(i.m.name, i.m.mime)} · ${formatBytes(i.m.size)} · ${left}`;
   };
@@ -265,7 +265,7 @@ export function Clipboard({ cryptoKey: key, theme, onToggleTheme, onLock }: {
           key={preview._id}
           item={preview}
           cryptoKey={key}
-          meta={metaLine(preview)}
+          meta={(revealed) => metaLine(preview, revealed)}
           onClose={() => setPreviewId(null)}
           onCopy={() => copyItem(preview)}
           onDelete={() => deleteItem(preview)}
@@ -306,7 +306,7 @@ function paletteGroups(items: ClipItem[], query: string, now: number, metaLine: 
 }
 
 function Preview({ item, cryptoKey, meta, onClose, onCopy, onDelete }: {
-  item: ClipItem; cryptoKey: CryptoKey; meta: string;
+  item: ClipItem; cryptoKey: CryptoKey; meta: (revealed: boolean) => string;
   onClose: () => void; onCopy: () => void; onDelete: () => void;
 }) {
   const [src, setSrc] = useState<string>();
@@ -353,7 +353,7 @@ function Preview({ item, cryptoKey, meta, onClose, onCopy, onDelete }: {
           animate
           kind={item.kind === "secret" ? "text" : item.kind}
           name={item.kind === "text" ? "Text" : item.m.name}
-          meta={meta}
+          meta={meta(revealed)}
           src={src ?? item.thumbSrc}
           ext={extOf(item.m.name)}
           text={isText ? (revealed ? item.plain : "•••••••• Hidden. Choose Reveal to show it.") : undefined}
