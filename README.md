@@ -125,7 +125,7 @@ docker compose pull && docker compose up -d
 Prebuilt `amd64` and `arm64` images are published to `ghcr.io/saadiqhorton/copy-that-server` and `ghcr.io/saadiqhorton/copy-that-web`. `latest` follows `main`. Each release also has a version tag, such as `0.1.0` and `0.1`. To stay on a release, add it to `.env`, then pull and start again:
 
 ```bash
-COPY_THAT_VERSION=0.1.0
+COPY_THAT_VERSION=0.2.0
 ```
 
 See [CHANGELOG.md](CHANGELOG.md) for what changed in each release.
