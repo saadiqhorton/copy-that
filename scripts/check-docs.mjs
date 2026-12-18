@@ -93,8 +93,16 @@ if (!files.some((f) => f !== 'README.md' && f !== 'CHANGELOG.md' && f !== 'CLAUD
   }
   const scriptsDir = join(root, 'scripts')
   if (existsSync(scriptsDir)) {
-    for (const f of readdirSync(scriptsDir)) {
-      if (!/\.(sh|mjs|cjs|js|ts)$/.test(f)) continue
+    // Every script file, in sub-folders too (scripts/lib/...), by its path under scripts/.
+    const found = []
+    const walkScripts = (d, prefix) => {
+      for (const e of readdirSync(d, { withFileTypes: true })) {
+        if (e.isDirectory()) walkScripts(join(d, e.name), `${prefix}${e.name}/`)
+        else if (/\.(sh|mjs|cjs|js|ts)$/.test(e.name)) found.push(`${prefix}${e.name}`)
+      }
+    }
+    walkScripts(scriptsDir, '')
+    for (const f of found) {
       checks++
       // Named directly, or run by a package.json script that the docs name ("npm run <script>").
       const viaScript = Object.entries(pkgScripts).some(([n, cmd]) => String(cmd).includes(`scripts/${f}`) && (agents.includes(`npm run ${n}`) || dev.includes(`npm run ${n}`)))
@@ -104,7 +112,7 @@ if (!files.some((f) => f !== 'README.md' && f !== 'CHANGELOG.md' && f !== 'CLAUD
   const ci = read('.github/workflows/ci.yml')
   if (ci) {
     checks++
-    if (!/run:\s*npm run verify\s*$/m.test(ci)) report('.github/workflows/ci.yml', 1, 'the check job must run `npm run verify` instead of listing the checks again. Add or fix that step.')
+    if (!/^\s*(?:-\s*)?run:\s*npm run verify\s*$/m.test(ci)) report('.github/workflows/ci.yml', 1, 'the check job must run `npm run verify` instead of listing the checks again. Add or fix that step.')
   }
 }
 

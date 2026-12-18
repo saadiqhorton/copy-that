@@ -67,8 +67,9 @@ const BASE = process.env.BASE || 'http://localhost:5173';
     await action();
     return wait;
   };
-  // A button in the preview's actions bar (Copy, Reveal, Hide, Download, Delete). The bar sits just
-  // below the dialog, not inside it, so never scope these to the dialog locator.
+  // A button in the preview's actions bar: Reveal, Hide, the image Download and Delete. The bar sits just
+  // below the dialog, not inside it, so never scope these to the dialog locator. (Copy text and a file's
+  // Download are the dialog's own primary action and are found inside the dialog.)
   const previewAction = (p, name) => p.getByRole('button', { name, exact: true });
   const sha256 = (b) => require('crypto').createHash('sha256').update(b).digest('hex');
 
@@ -76,9 +77,9 @@ const BASE = process.env.BASE || 'http://localhost:5173';
   // step below and do what the text says. collectHints records what a screen shows; verified() records
   // that a step exercised it; the last step fails on any hint that was shown but never exercised.
   const KEYWORD = /\b(Esc|Escape|Space|Enter|Return|Tab|Del|Delete|Backspace|Ctrl|Cmd|Shift|Alt)\b|[\u2318\u21b5\u232b\u2191\u2193]/;
-  // A keycap inside a hint entry ("↑↓" in "↑↓ Move") is part of that entry, not a hint of its own, so one
-  // hint is recorded once, in one form.
-  const HINT_SELECTORS = '.ct-key:not(.ct-hint .ct-key), .ct-palette-foot .ct-hint, .ct-sheet-foot > span, .app-hint';
+  // A keycap inside a search footer entry ("↑↓" in "↑↓ Move") is part of that entry, not a hint of its own, so
+  // one hint is recorded once, in one form. Keycaps in any other hint are still collected on their own.
+  const HINT_SELECTORS = '.ct-key:not(.ct-palette-foot .ct-hint .ct-key), .ct-palette-foot .ct-hint, .ct-sheet-foot > span, .app-hint';
   const seenHints = new Set(), verifiedHints = new Set();
   const hintsOf = (p, sel) => p.$$eval(sel, (els) => els.map((e) => [...e.childNodes].map((n) => n.textContent).join(' ').replace(/\s+/g, ' ').trim()));
   const collectHints = async (p) => {

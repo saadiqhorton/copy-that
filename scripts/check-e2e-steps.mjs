@@ -11,24 +11,32 @@ import { resolve, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const file = process.argv[2] ?? join(resolve(dirname(fileURLToPath(import.meta.url)), '..'), 'e2e/flow.cjs')
-const lines = readFileSync(file, 'utf8').split('\n')
+// Match on the whole file with comments blanked (newlines kept), so a call split over two lines or written with
+// a template string is seen like any other.
+const src = readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' ')).replace(/(^|[^:'"`])\/\/.*$/gm, '$1')
+const lineOf = (idx) => src.slice(0, idx).split('\n').length
 const problems = []
 const names = new Map()
-lines.forEach((line, idx) => {
-  const n = idx + 1
-  const code = line.replace(/^\s*\/\/.*$/, '')
-  const step = code.match(/^\s*await step\((['"`])(.*?)\1\s*,/)
-  if (step) {
-    if (names.has(step[2])) problems.push(`${file}:${n}: step name "${step[2]}" is already used on line ${names.get(step[2])}. Name each step for what it checks.`)
-    else names.set(step[2], n)
-  }
-  if (/waitForEvent\(\s*['"]download['"]/.test(code) && !/^\s*const wait = p\.waitForEvent/.test(code)) {
-    problems.push(`${file}:${n}: do not call waitForEvent('download') directly. Use: const d = await downloadAfter(page, () => <the click>)   (defined near the top of flow.cjs; it keeps a failed click from crashing Node before fail.png is written).`)
-  }
-  if (/\b(dlg|dialog|preview|quick)\.getByRole\(\s*'button'\s*,\s*\{\s*name:\s*'(Reveal|Hide)'/.test(code)) {
-    problems.push(`${file}:${n}: Reveal and Hide are outside the dialog, in the actions bar below it. Use: previewAction(page, 'Reveal')`)
-  }
-})
+
+for (const m of src.matchAll(/await\s+step\(\s*(['"`])((?:(?!\1).)*)\1\s*,/g)) {
+  const n = lineOf(m.index)
+  if (names.has(m[2])) problems.push(`${file}:${n}: step name "${m[2]}" is already used on line ${names.get(m[2])}. Name each step for what it checks.`)
+  else names.set(m[2], n)
+}
+
+for (const m of src.matchAll(/waitForEvent\(\s*['"`]download['"`]/g)) {
+  const n = lineOf(m.index)
+  const line = src.split('\n')[n - 1]
+  if (/^\s*const wait = p\.waitForEvent/.test(line)) continue // the one place downloadAfter() itself does it
+  problems.push(`${file}:${n}: do not call waitForEvent('download') directly. Use: const d = await downloadAfter(page, () => <the click>)   (defined near the top of flow.cjs; it keeps a failed click from crashing Node before fail.png is written)`)
+}
+
+// Reveal and Hide through a dialog: a variable that holds the dialog, or a getByRole('dialog', ...) chain.
+const REVEAL_HIDE = /(?:\b(?:dlg|dialog|preview|quick|sheet)\b|getByRole\(\s*['"`]dialog['"`][^;]*?)\s*\.\s*getByRole\(\s*['"`]button['"`]\s*,\s*\{\s*name:\s*['"`](?:Reveal|Hide)['"`]/g
+for (const m of src.matchAll(REVEAL_HIDE)) {
+  problems.push(`${file}:${lineOf(m.index)}: Reveal and Hide are outside the dialog, in the actions bar below it. Use: previewAction(page, 'Reveal')`)
+}
+
 if (problems.length) {
   console.log(problems.join('\n'))
   process.exit(1)
