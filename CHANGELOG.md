@@ -6,6 +6,7 @@ All notable changes to Copy That are listed here. The format follows [Keep a Cha
 
 ### Changed
 
+- `npm run explore` runs an AI explorer against the live app (e2e, Ollama Cloud) to hunt for defects. It is not a merge gate.
 - Browser test covers short sign-up and passphrase input, wrong sign-in credentials, empty search results, and the reset-passphrase screen (including Cancel) in all four theme and device combinations.
 
 ### Fixed

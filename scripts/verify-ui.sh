@@ -86,6 +86,12 @@ STARTED_VITE=$!
 for _ in $(seq 1 60); do curl -sf -o /dev/null "$BASE" && break; sleep 1; done
 kill -0 "$STARTED_VITE" 2>/dev/null && curl -sf -o /dev/null "$BASE" || die "the dev server did not answer at $BASE. See $OUT/vite.log"
 
+# 6. A different command against the same fresh stack (scripts/explore.sh), or the test.
+if [ -n "${VERIFY_UI_COMMAND:-}" ]; then
+  log "running against $BASE: $VERIFY_UI_COMMAND"
+  bash -c "$VERIFY_UI_COMMAND"
+  exit $?
+fi
 # 6. The test.
 log "running the e2e test against $BASE"
 BASE="$BASE" node e2e/flow.cjs
