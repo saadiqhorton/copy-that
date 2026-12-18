@@ -377,7 +377,9 @@ const BASE = process.env.BASE || 'http://localhost:5173';
     const preview = page.getByRole('dialog', { name: /Preview/ });
     await preview.waitFor({ timeout: 5000 });
     const dl = page.waitForEvent('download');
-    await preview.getByRole('button', { name: 'Download' }).click();
+    dl.catch(() => {}); // a failed click below must fail the step, not crash on an unhandled timeout
+    // The image Download button sits in the actions bar just below the dialog, like Reveal does.
+    await page.getByRole('button', { name: 'Download', exact: true }).click();
     await dl;
     await page.getByText('Downloaded').first().waitFor({ timeout: 5000 });
     await page.keyboard.press('Escape');
