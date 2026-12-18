@@ -33,6 +33,7 @@ npx playwright install chromium
 | `convex/` | Backend functions and schema (Convex). |
 | `convex/auth.ts`, `auth.config.ts`, `http.ts` | Better Auth setup and its HTTP routes. |
 | `convex/items.ts`, `vault.ts`, `crons.ts` | Items, the per-user encrypted key record, and the cleanup jobs. |
+| `convex/convex.config.ts` | Registers the Better Auth component. |
 | `convex/lib/config.ts` | Reads the instance settings from Convex env vars. |
 | `convex/_generated/` | Generated types. Committed. See "Changing the backend". |
 | `docker/` | `server.Dockerfile`, `web.Dockerfile`, `Caddyfile`, `server-entrypoint.sh`, `bootstrap-jwks.mjs`, `certs/`. |
@@ -40,9 +41,14 @@ npx playwright install chromium
 | `scripts/dev-backend.sh` | Starts and configures the local dev backend. |
 | `e2e/flow.cjs` | The end-to-end browser test. |
 | `.github/workflows/` | `ci.yml` and `images.yml`. |
+| `scripts/` | `dev-backend.sh` (above), `verify-ui.sh` (`npm run verify:ui`), `explore.sh`, `e2e-tool.sh`, `ensure-deps.mjs`, and the checks `check-docs.mjs`, `check-e2e-touched.mjs`, `check-e2e-steps.mjs`, `check-changelog.mjs`, `check-convex.mjs` with their shared `lib/branch-changes.mjs`. |
+| `tests/` | Locator-only e2e tests and helpers, run with `npm run e2e:tool`. See "Regression tests with e2e". |
+| `e2e.config.ts`, `e2e.bugbash.config.ts` | Config for the e2e explorer and bug bash runs. |
+| `.agents/skills/e2e/` | Agent skill for the e2e tool. |
 | `design/` | Design notes and tokens. |
+| `docs/agents/` | The full command list (`commands.md`) and the rule table with what enforces each rule (`rules.md`), for agents. `AGENTS.md` points here. |
 | `.env.example` | Settings for the Docker stack (not for dev). |
-| `PLAN.md`, `CHANGELOG.md` | Product plan and release notes. |
+| `CHANGELOG.md` | Release notes. |
 
 ## How requests flow
 
@@ -223,7 +229,7 @@ Type check of the whole project:
 npm run typecheck
 ```
 
-Everything in one command (docs check, e2e-touched check, typecheck, unit tests, build):
+Everything in one command (every `check:*` script in `package.json`, typecheck, unit tests, build). CI runs this same command:
 
 ```bash
 npm run verify
@@ -239,10 +245,14 @@ npm run verify:ui
 
 Before `dev`, `build`, `typecheck`, `test` and `e2e`, `scripts/ensure-deps.mjs` checks installed package versions against `package-lock.json`, including transitive dependencies. It runs `npm ci` if a required package is missing or an installed version differs. npm may omit optional packages for other platforms.
 
-The browser test (`e2e/flow.cjs`) drives a real browser through 28 steps: sign-up, passphrase, adding, pasting, uploading and dropping items, secret text, the text preview (starts at the top, scrolls, closes with Space), key hints, a multi-chunk file, a second device, search, download, delete, copy back, lock and unlock, Keep unlocked, the Switch link, closed sign-up, the Midnight theme, the phone layout, landscape touch scrolling, keyboard focus, simulated IME confirmation, every screen in light and Midnight on desktop and phone, the idle lock, and passphrase reset. Any page or console error fails the run. Three steps guard against UI that says one thing and does another:
+The browser test (`e2e/flow.cjs`) drives a real browser through 39 steps. They cover sign-up and the passphrase, adding, pasting, uploading and dropping items, secret text, the text preview (starts at the top, scrolls, closes with Space), key hints, a multi-chunk file, a second device, search, download, delete, copy back, lock and unlock, Keep unlocked, the Switch link, closed sign-up, the Midnight theme, the phone layout, every screen in light and Midnight on desktop and phone, the idle lock, and passphrase reset. Any page or console error fails the run. Two steps guard against UI that says one thing and does another, and five `check:` scripts in `package.json` guard the repo itself:
 
 - "key hints on screen do what they say" presses `Ctrl K`, `Esc`, `Space` and `Ctrl V` in the live app, and reads the preview footer ("Space or Esc to close") to press each key it names. The last step fails on any key hint the screens showed that no step pressed. To add a hint, make the key work and press it in that step.
 - "every screen in light and Midnight, on desktop and phone" visits sign-in, unlock, clipboard, composer, preview and search in all four combinations. It fails on a wrong theme, horizontal scroll, or text with a contrast ratio under 3:1, and saves `e2e/out/matrix-*.png`. Add new screens and dialogs to it.
+- `npm run check:docs` checks that the npm scripts, repo paths and ports the docs name exist, that every `check:*` script and every file in `scripts/` is documented, and that CI runs `npm run verify`.
+- `npm run check:e2e-steps` checks how `e2e/flow.cjs` is written. It fails on a duplicate step name, on a bare download wait (use `downloadAfter()`), and on Reveal or Hide found through the dialog (use `previewAction()`).
+- `npm run check:changelog` also checks that `CHANGELOG.md` keeps its format (Keep a Changelog 1.1.0 and SemVer). It requires a change to `CHANGELOG.md` for changes under `src/` (except tests), `convex/` (except `_generated/`) or in `index.html`. Add a commit message line such as `Changelog-Exempt: internal rename` when nobody using the app can see the change.
+- `npm run check:convex` requires every public Convex query, mutation and action to call `requireUserId` or `authComponent.safeGetAuthUser`, and `convex/_generated/api.d.ts` to list every module in `convex/`.
 - `npm run check:e2e-touched` requires changes to `e2e/flow.cjs` for changes under `src/app`, `src/ui`, `src/lib` or in `index.html`. For changes a browser cannot observe, add a commit message line such as `E2E-Exempt: internal rename`. Give at least 10 characters of explanation. CI compares pull requests with their target, pushes to main with the previous revision, and feature branches with main.
 
 To run only the browser test against an app that is already running (CI does this against the Docker stack), it needs a backend with no owner account yet:
@@ -309,13 +319,13 @@ Both images build, and the full stack built from them passes the e2e test (`BASE
 
 ## CI and image publishing
 
-`.github/workflows/ci.yml` runs on every push and pull request. The `check` job runs `npm ci`, `npm run check:docs`, `npm run check:e2e-touched`, `npm run typecheck`, `npm test` and `vite build` on Node 22. The `e2e` job builds the Docker stack from source, waits for the server to be healthy, and runs `npm run e2e` against it; on failure it uploads `e2e/out/` and the compose logs. The e2e test fails on any page or console error, even when every step passes. CI does not check that `convex/_generated` is up to date. Do that yourself.
+`.github/workflows/ci.yml` runs on every push and pull request. The `check` job runs `npm ci` and `npm run verify` on Node 22, so it runs the same checks as a local run. The `e2e` job builds the Docker stack from source, waits for the server to be healthy, and runs `npm run e2e` against it; on failure it uploads `e2e/out/` and the compose logs. The e2e test fails on any page or console error, even when every step passes. `npm run check:convex` catches a Convex module missing from `convex/_generated`. It does not notice a changed function signature or schema: run `npx convex codegen` yourself.
 
 `.github/workflows/images.yml` runs on pushes to `main`, on tags that start with `v`, and by hand. It builds the server and web images for amd64 and arm64 and pushes them to `ghcr.io/<owner>/copy-that-server` and `ghcr.io/<owner>/copy-that-web`. Tags are `latest` (from `main` only), the version and major.minor (from `v*` tags), and the commit SHA.
 
 ## Encryption in brief
 
-Everything is encrypted in the browser. A key made from your passphrase (Argon2id) wraps a random master key. Items, file names and files are encrypted with the master key using AES-256-GCM, so the server stores only ciphertext. The code is in `src/crypto/`: `index.ts` (keys, items, file chunks), `kdf.ts` and `argon2.worker.ts` (Argon2id), and `crypto.test.ts`. The full design is in [PLAN.md](../PLAN.md). Browsers only offer Web Crypto on HTTPS or `localhost`, so open dev at `localhost`, not a LAN address.
+Everything is encrypted in the browser. A key made from your passphrase (Argon2id) wraps a random master key. Items, file names and files are encrypted with the master key using AES-256-GCM, so the server stores only ciphertext. The code is in `src/crypto/`: `index.ts` (keys, items, file chunks), `kdf.ts` and `argon2.worker.ts` (Argon2id), and `crypto.test.ts`. Browsers only offer Web Crypto on HTTPS or `localhost`, so open dev at `localhost`, not a LAN address.
 
 ## Troubleshooting
 

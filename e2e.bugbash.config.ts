@@ -1,4 +1,4 @@
-// Bug-bash config. Untracked on purpose: it spreads the project's config and overrides what a bash needs.
+// Bug-bash config for `e2e explore`: spreads the project config and overrides what a bash needs (web and phone targets, personas). Not a merge gate.
 import type { E2EConfig } from 'e2e';
 import { web } from '@e2e-dev/web';
 import base from './e2e.config.ts';

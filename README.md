@@ -2,7 +2,7 @@
 
 Copy That is a self-hostable, end-to-end encrypted personal clipboard. Paste text, images or any file on one device and get it on any other device, live.
 
-Items are encrypted in the browser before upload. The key comes from your passphrase using Argon2id, and the cipher is AES-256-GCM. The server only stores ciphertext. It cannot see your content, and it cannot see file names. Files are encrypted in chunks that are tied to their file, so they can't be reordered or swapped.
+Items are encrypted in the browser before upload. The key comes from your passphrase using Argon2id, and the cipher is AES-256-GCM. The server stores ciphertext. It cannot see your content, and it cannot see file names. It can see that you have an account, your sign-in email, and for each item its kind (text, secret, image or file), its stored size, and when it was added and expires. Files are encrypted in chunks that are tied to their file, so they can't be reordered or swapped.
 
 Items delete themselves after 24 hours. You can change this with `ITEM_TTL_HOURS`. Uploads that never become an item are cleaned up after an hour.
 
@@ -194,10 +194,6 @@ npm run dev
 
 Open http://localhost:5173. See [docs/development.md](docs/development.md) for the repo layout, tests, Docker builds, CI and troubleshooting.
 
-## Status
+## License
 
-The self-hosted version comes first. A free hosted version is planned. Rate limiting will arrive with it.
-
-Copy That is released under the [MIT License](LICENSE).
-
-See [PLAN.md](PLAN.md) and [design/DESIGN.md](design/DESIGN.md).
+Copy That is released under the [MIT License](LICENSE). The visual system is described in [design/DESIGN.md](design/DESIGN.md).

@@ -4,54 +4,12 @@
 // Why: a fix checked by hand, or in a static page, is not checked in the live app. The e2e test is.
 // No dependencies.
 // Usage: node scripts/check-e2e-touched.mjs [--base <git rev>]   (default: merge-base with origin/main or main)
-import { execFileSync } from 'node:child_process'
-
-const args = process.argv.slice(2)
-const baseArg = args[args.indexOf('--base') + 1]
-const git = (...a) => execFileSync('git', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
-const tryGit = (...a) => { try { return git(...a) } catch { return '' } }
+import { branchChanges } from './lib/branch-changes.mjs'
 
 const UI = [/^src\/app\//, /^src\/ui\//, /^src\/lib\//, /^index\.html$/]
 const TEST = 'e2e/flow.cjs'
 
-let base = ''
-let firstPush = false
-const explicitBase = args.includes('--base') || Boolean(process.env.CHECK_BASE)
-const candidates = args.includes('--base') ? [baseArg] : process.env.CHECK_BASE ? [process.env.CHECK_BASE] : ['origin/main', 'main']
-if (args.includes('--base') && (!baseArg || baseArg.startsWith('--'))) {
-  console.error('check-e2e-touched: --base requires a git revision.')
-  process.exit(1)
-}
-for (const c of candidates) {
-  // An all-zero GitHub `before` SHA denotes the first push to a branch.
-  // Compare it with the empty tree so every file in the initial commit counts.
-  if (/^0+$/.test(c)) {
-    base = git('hash-object', '-t', 'tree', '/dev/null')
-    firstPush = true
-    break
-  }
-  base = tryGit('merge-base', 'HEAD', c)
-  if (base) break
-  if (explicitBase) {
-    console.error(`check-e2e-touched: cannot resolve explicit comparison base '${c}'.`)
-    process.exit(1)
-  }
-}
-if (!base) {
-  console.error(`check-e2e-touched: cannot find a base to compare with (tried ${candidates.join(', ')}).`)
-  console.error('check-e2e-touched: in CI, check out with fetch-depth: 0. Locally, pass --base <rev>.')
-  process.exit(1)
-}
-
-// Committed changes since the base, plus uncommitted and untracked ones.
-// Once a comparison base is selected, failures to inspect the tree must fail
-// the check rather than silently appearing as an unchanged branch.
-const changed = new Set([
-  ...git('diff', '--name-only', base, 'HEAD').split('\n'),
-  ...git('diff', '--name-only').split('\n'),
-  ...git('diff', '--cached', '--name-only').split('\n'),
-  ...git('ls-files', '--others', '--exclude-standard').split('\n'),
-].filter(Boolean))
+const { changed, exemption } = branchChanges('check-e2e-touched')
 
 const ui = [...changed].filter((f) => UI.some((re) => re.test(f)))
 if (!ui.length || changed.has(TEST)) {
@@ -59,9 +17,9 @@ if (!ui.length || changed.has(TEST)) {
   process.exit(0)
 }
 
-const exempt = git('log', ...(firstPush ? ['HEAD'] : [`${base}..HEAD`]), '--format=%B').split('\n').find((l) => /^E2E-Exempt:\s*\S.{9,}/i.test(l))
+const exempt = exemption('E2E-Exempt')
 if (exempt) {
-  console.log(`e2e-touched OK (exempt: ${exempt.replace(/^E2E-Exempt:\s*/i, '')})`)
+  console.log(`e2e-touched OK (exempt: ${exempt})`)
   process.exit(0)
 }
 

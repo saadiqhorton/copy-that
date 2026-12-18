@@ -16,5 +16,6 @@ export default defineConfig({
       "/api": { target: "http://127.0.0.1:3210", ws: true, changeOrigin: false },
     },
   },
-  test: { environment: "node" },
+  // Agent worktrees live in .claude/worktrees and hold full copies of the repo, tests included: do not count them.
+  test: { environment: "node", exclude: ["**/node_modules/**", "**/dist/**", "**/.claude/**"] },
 } as never);

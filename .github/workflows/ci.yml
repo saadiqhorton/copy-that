@@ -20,25 +20,15 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Docs match the repo
-        run: npm run check:docs
-
-      - name: UI changes come with a browser test
+      # One list of checks: the same command a contributor runs locally (docs, e2e steps, e2e-touched,
+      # changelog, convex, typecheck, unit tests, build). Add a check to the `verify` script, not here.
+      - name: Static checks
         env:
           # Compare PRs with their target branch. On main pushes, use the prior
           # commit because origin/main already points at HEAD. Feature branch
           # pushes fall back to origin/main in the script.
           CHECK_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || (github.ref == 'refs/heads/main' && github.event.before || '') }}
-        run: npm run check:e2e-touched
-
-      - name: Typecheck
-        run: npm run typecheck
-
-      - name: Test
-        run: npm test
-
-      - name: Build
-        run: npx vite build
+        run: npm run verify
 
   e2e:
     runs-on: ubuntu-latest

@@ -23,6 +23,13 @@ const BASE = process.env.BASE || 'http://localhost:5173';
   let expect401 = false;
   page.on('pageerror', e => errs.push('pageerror: ' + e.message));
   page.on('console', m => { if (m.type() === 'error' && !(expect401 && /status of 401/.test(m.text()))) errs.push('console: ' + m.text()); });
+  // A promise nobody awaits that rejects (a waitForEvent whose click threw) would kill Node before
+  // step() writes fail.png. Write the evidence first, then exit. Use downloadAfter() for downloads.
+  process.on('unhandledRejection', async (e) => {
+    console.log('FAIL unhandled rejection -', String((e && e.message) || e).split('\n')[0]);
+    try { await page.screenshot({ path: path.join(OUT, 'fail.png') }); } catch {}
+    process.exit(1);
+  });
   let steps = 0;
   const step = async (name, fn) => { try { await fn(); steps++; console.log('ok  ', name); } catch (e) { console.log('FAIL', name, '-', e.message.split('\n')[0]); await page.screenshot({ path: path.join(OUT, 'fail.png') }); throw e; } };
   const email = 'owner@example.com', password = 'correct-horse-1', pass = 'my clipboard passphrase';
@@ -52,13 +59,27 @@ const BASE = process.env.BASE || 'http://localhost:5173';
     await p.getByRole('button', { name: 'Unlock' }).click();
     await p.getByRole('button', { name: 'New text' }).first().waitFor({ timeout: 30000 });
   };
+  // The one way to wait for a download: starts listening, runs the action, returns the download.
+  // If the action throws, the wait is dropped quietly and the step fails with the action's error.
+  const downloadAfter = async (p, action) => {
+    const wait = p.waitForEvent('download');
+    wait.catch(() => {});
+    await action();
+    return wait;
+  };
+  // A button in the preview's actions bar: Reveal, Hide, the image Download and Delete. The bar sits just
+  // below the dialog, not inside it, so never scope these to the dialog locator. (Copy text and a file's
+  // Download are the dialog's own primary action and are found inside the dialog.)
+  const previewAction = (p, name) => p.getByRole('button', { name, exact: true });
   const sha256 = (b) => require('crypto').createHash('sha256').update(b).digest('hex');
 
   // Key hints. Every key the screen names ("Ctrl K", "Space or Esc to close", ...) must be pressed in a
   // step below and do what the text says. collectHints records what a screen shows; verified() records
   // that a step exercised it; the last step fails on any hint that was shown but never exercised.
   const KEYWORD = /\b(Esc|Escape|Space|Enter|Return|Tab|Del|Delete|Backspace|Ctrl|Cmd|Shift|Alt)\b|[\u2318\u21b5\u232b\u2191\u2193]/;
-  const HINT_SELECTORS = '.ct-key, .ct-palette-foot .ct-hint, .ct-sheet-foot > span, .app-hint';
+  // A keycap inside a search footer entry ("↑↓" in "↑↓ Move") is part of that entry, not a hint of its own, so
+  // one hint is recorded once, in one form. Keycaps in any other hint are still collected on their own.
+  const HINT_SELECTORS = '.ct-key:not(.ct-palette-foot .ct-hint .ct-key), .ct-palette-foot .ct-hint, .ct-sheet-foot > span, .app-hint';
   const seenHints = new Set(), verifiedHints = new Set();
   const hintsOf = (p, sel) => p.$$eval(sel, (els) => els.map((e) => [...e.childNodes].map((n) => n.textContent).join(' ').replace(/\s+/g, ' ').trim()));
   const collectHints = async (p) => {
@@ -151,9 +172,8 @@ const BASE = process.env.BASE || 'http://localhost:5173';
   });
   await page.screenshot({ path: path.join(OUT, '3-quicklook.png') });
   await step('download decrypts the file correctly', async () => {
-    const dl = page.waitForEvent('download');
-    await page.getByRole('dialog', { name: /Preview/ }).getByRole('button', { name: 'Download' }).click();
-    const d = await dl; const p = await d.path(); const buf = fs.readFileSync(p);
+    const d = await downloadAfter(page, () => page.getByRole('dialog', { name: /Preview/ }).getByRole('button', { name: 'Download' }).click());
+    const p = await d.path(); const buf = fs.readFileSync(p);
     if (buf.length !== 6 * 1024 * 1024 || buf[123] !== 7) throw new Error('bad bytes ' + buf.length);
   });
   await step('delete an item', async () => {
@@ -182,7 +202,7 @@ const BASE = process.env.BASE || 'http://localhost:5173';
     const dlg = page.getByRole('dialog', { name: /Preview/ });
     await dlg.waitFor({ timeout: 5000 });
     if (await dlg.getByText('S3cret-token-9f2a').count()) throw new Error('secret shown before Reveal');
-    await page.getByRole('button', { name: 'Reveal' }).click(); // sits just below the dialog
+    await previewAction(page, 'Reveal').click();
     await dlg.getByText('S3cret-token-9f2a').waitFor({ timeout: 5000 });
     await dlg.getByRole('button', { name: 'Copy text' }).click();
     const t = await page.evaluate(() => navigator.clipboard.readText());
@@ -236,7 +256,7 @@ const BASE = process.env.BASE || 'http://localhost:5173';
     await page.getByRole('button', { name: 'Preview Secret text' }).click();
     const dlg = page.getByRole('dialog', { name: /Preview/ });
     await dlg.waitFor({ timeout: 5000 });
-    await page.getByRole('button', { name: 'Reveal' }).focus();
+    await previewAction(page, 'Reveal').focus();
     await page.keyboard.press('Space');
     await dlg.getByText('S3cret-token-9f2a').waitFor({ timeout: 5000 });
     await page.keyboard.press('Escape');
@@ -273,8 +293,7 @@ const BASE = process.env.BASE || 'http://localhost:5173';
     await rows.nth(1).waitFor({ timeout: 5000 }).catch(() => {});
     if ((await rows.count()) < 2) throw new Error('the arrow keys need at least two search rows to test; found ' + (await rows.count()));
     await collectHints(page);
-    // Both forms are collected as shown hints: the footer entry ("↑↓ Move") and its bare keycap ("↑↓").
-    const arrowHints = (await hintsOf(page, '.ct-palette-foot .ct-hint, .ct-palette-foot .ct-key')).filter((t) => t.startsWith('\u2191\u2193'));
+    const arrowHints = (await hintsOf(page, '.ct-palette-foot .ct-hint')).filter((t) => t.startsWith('\u2191\u2193'));
     const selectedIndex = () => palette.locator('.ct-prow').evaluateAll((els) => els.findIndex((e) => e.getAttribute('aria-selected') === 'true'));
     if ((await selectedIndex()) !== 0) throw new Error('a new search should start on the first row');
     await page.keyboard.press('ArrowDown');
@@ -353,9 +372,8 @@ const BASE = process.env.BASE || 'http://localhost:5173';
     await page.getByText('big-random.bin').last().click();
     const dlg = page.getByRole('dialog', { name: /Preview/ });
     await dlg.waitFor({ timeout: 5000 });
-    const dl = page.waitForEvent('download');
-    await dlg.getByRole('button', { name: 'Download' }).click();
-    const d = await dl; const got = fs.readFileSync(await d.path());
+    const d = await downloadAfter(page, () => dlg.getByRole('button', { name: 'Download' }).click());
+    const got = fs.readFileSync(await d.path());
     if (got.length !== big.length) throw new Error('size ' + got.length + ' != ' + big.length);
     if (sha256(got) !== sha256(big)) throw new Error('downloaded bytes differ from the upload');
     await page.keyboard.press('Escape');
@@ -381,11 +399,7 @@ const BASE = process.env.BASE || 'http://localhost:5173';
     await page.getByText('toast-check.png').last().click();
     const preview = page.getByRole('dialog', { name: /Preview/ });
     await preview.waitFor({ timeout: 5000 });
-    const dl = page.waitForEvent('download');
-    dl.catch(() => {}); // a failed click below must fail the step, not crash on an unhandled timeout
-    // The image Download button sits in the actions bar just below the dialog, like Reveal does.
-    await page.getByRole('button', { name: 'Download', exact: true }).click();
-    await dl;
+    await downloadAfter(page, () => previewAction(page, 'Download').click());
     await page.getByText('Downloaded').first().waitFor({ timeout: 5000 });
     await page.keyboard.press('Escape');
     await preview.waitFor({ state: 'detached', timeout: 5000 });
@@ -403,10 +417,10 @@ const BASE = process.env.BASE || 'http://localhost:5173';
     const dlg = page.getByRole('dialog', { name: /Preview/ });
     await dlg.waitFor({ timeout: 5000 });
     await dlg.getByText(/Hidden/).first().waitFor({ timeout: 5000 });
-    await page.getByRole('button', { name: 'Reveal' }).click(); // sits just below the dialog
+    await previewAction(page, 'Reveal').click();
     await dlg.getByText('S3cret-token-9f2a').waitFor({ timeout: 5000 });
     if (await dlg.getByText(/Hidden ·/).count()) throw new Error('caption still says Hidden after Reveal');
-    await page.getByRole('button', { name: 'Hide', exact: true }).click();
+    await previewAction(page, 'Hide').click();
     await dlg.getByText(/Hidden ·/).first().waitFor({ timeout: 5000 });
     await page.keyboard.press('Escape');
     await dlg.waitFor({ state: 'hidden', timeout: 5000 });
@@ -705,4 +719,4 @@ const BASE = process.env.BASE || 'http://localhost:5173';
   }
   console.log('no page errors');
   console.log(`e2e: ${steps} steps passed against ${BASE}`);
-})().catch(() => process.exit(1));
+})().catch((e) => { console.error(e); process.exit(1); });

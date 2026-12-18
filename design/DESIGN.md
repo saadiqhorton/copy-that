@@ -5,8 +5,8 @@ use the CSS variables rather than hard-coded values.
 
 Mockups: the "Copy That design directions" canvas, boards 5, 5b, 5c, 6 and 6b.
 
-The full visual system (tokens, 18 live components and 11 screens) is the "Copy That Design System"
-artifact: https://claude.ai/artifact/C6hFH3FqGnLs4GpQUvnarh
+The full visual system (tokens, 18 live components and 11 screens) is kept as the "Copy That Design System"
+Claude artifact, outside this repo.
 
 ## Principles
 
@@ -123,9 +123,9 @@ Ctrl V, Enter, Del everywhere else.
 28px tall and fully round, with a lock icon and "Encrypted" in 12/600 using the success
 colours.
 
-### Toast (to build)
-For "Copied" and "Uploaded": bottom centre, `--surface`, radius 12, palette shadow, fades out
-after 1.8 seconds.
+### Toast
+For short confirmations such as "Downloaded": bottom centre, `--surface`, radius 12, palette
+shadow, removed after 2.2 seconds.
 
 ## Motion
 
@@ -148,11 +148,12 @@ Every screen and component ships in both Light and Midnight. The design system s
 with Light above Midnight.
 
 ## Sign-in and unlock screens
-- **Sign in:** one "Continue with Google" button and the note "You only do this once on each
-  device. After that, your passphrase is all you need."
+- **Sign in:** an email and password form. A "Continue with Google" button sits above it only when
+  Google is configured. The note "You only do this once on each device. After that, your
+  passphrase is all you need." is shown on the sign-in screen.
 - **Create passphrase:** first time only.
 - **Welcome back (unlock):** the logo, "Welcome back", the linked account (avatar, email,
-  "Linked with Google", Switch), a passphrase field with focus, "Keep unlocked on this device"
+  "Signed in on this device", Switch), a passphrase field with focus, "Keep unlocked on this device"
   (off by default), a primary Unlock button and "Forgot your passphrase?".
 - The header's **Lock** button returns here; unlocking again never asks for Google.
 
