@@ -43,9 +43,11 @@ Before `dev`, `build`, `typecheck`, `test` and `e2e`, `scripts/ensure-deps.mjs` 
 - `src/app/`: screens (`App.tsx`, `AuthScreens.tsx`, `Clipboard.tsx`, `useItems.ts`).
 - `src/crypto/`: all encryption (`index.ts`, `kdf.ts`, `argon2.worker.ts`) and its tests (`crypto.test.ts`).
 - `src/lib/`: auth client, formatting, theme. `src/ui/`: shared components and design tokens (`tokens.css`).
-- `convex/`: `schema.ts`, `auth.ts`, `auth.config.ts`, `http.ts`, `items.ts`, `vault.ts`, `crons.ts`, `lib/auth.ts` (`requireUserId`), `lib/config.ts` (instance settings), `_generated/` (committed).
-- `docker/`: `server.Dockerfile`, `web.Dockerfile`, `Caddyfile`, `server-entrypoint.sh`, `bootstrap-jwks.mjs`.
-- `scripts/dev-backend.sh`, `e2e/flow.cjs`, `design/` (notes and tokens), `PLAN.md` (product plan), `CHANGELOG.md`.
+- `convex/`: `schema.ts`, `auth.ts`, `auth.config.ts`, `convex.config.ts`, `http.ts`, `items.ts`, `vault.ts`, `crons.ts`, `lib/auth.ts` (`requireUserId`), `lib/config.ts` (instance settings), `_generated/` (committed).
+- `docker/`: `server.Dockerfile`, `web.Dockerfile`, `Caddyfile`, `server-entrypoint.sh`, `bootstrap-jwks.mjs`, `certs/` (optional proxy CA, git-ignored `.crt` files).
+- `scripts/`: `dev-backend.sh` (dev backend), `verify-ui.sh` (`verify:ui`), `explore.sh` (`explore`), `e2e-tool.sh` (`e2e:tool`), `check-docs.mjs`, `check-e2e-touched.mjs`, `ensure-deps.mjs`.
+- `e2e/flow.cjs` (the browser test), `e2e.config.ts` and `e2e.bugbash.config.ts` (explore and bug bash config), `tests/` (locator-only e2e tests), `.agents/skills/e2e/` (agent skill for the e2e tool).
+- `design/` (notes and tokens), `docs/` (development guide, hosted plan), `PLAN.md` (product plan), `CHANGELOG.md`.
 
 ## Hard rules
 
