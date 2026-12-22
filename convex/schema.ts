@@ -35,7 +35,6 @@ export default defineSchema({
     userId: v.string(),
     status: v.union(v.literal("issued"), v.literal("uploading"), v.literal("uploaded")),
     expiresAt: v.number(),
-    startedAt: v.optional(v.number()),
     maxBytes: v.optional(v.number()),
     storageId: v.optional(v.id("_storage")),
     bytes: v.optional(v.number()),

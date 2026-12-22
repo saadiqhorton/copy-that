@@ -87,21 +87,20 @@ export const createUploadTicket = mutation({
   },
 });
 
-/** Claim one upload ticket and reserve the caller's currently available quota. */
 export const beginUpload = internalMutation({
   args: { token: v.string() },
   handler: async (ctx, { token }) => {
     const ticket = await ctx.db.query("uploadTickets").withIndex("by_token", (q) => q.eq("token", token)).first();
     const now = Date.now();
-    if (!ticket || ticket.status === "uploaded" || ticket.expiresAt <= now) {
-      throw new ConvexError("Upload ticket expired. Try again.");
+    if (!ticket || ticket.status !== "issued" || ticket.expiresAt <= now) {
+      throw new ConvexError("Upload ticket expired or already used. Try again.");
     }
 
     const userTickets = await ctx.db
       .query("uploadTickets")
       .withIndex("by_user", (q) => q.eq("userId", ticket.userId))
       .collect();
-    if (userTickets.some((t) => t.token !== token && t.status === "uploading" && (t.startedAt ?? 0) > now - 5 * 60_000)) {
+    if (userTickets.some((t) => t.token !== token && t.status === "uploading" && t.expiresAt > now)) {
       throw new ConvexError("Another upload is already in progress.");
     }
 
@@ -114,7 +113,7 @@ export const beginUpload = internalMutation({
     const maxBytes = Math.min(maxFileBytes > 0 ? maxFileBytes : Infinity, quotaLeft);
     if (maxBytes <= 0) throw new ConvexError("Your clipboard is full. Delete something or wait for items to expire.");
 
-    await ctx.db.patch(ticket._id, { status: "uploading", startedAt: now, maxBytes: Number.isFinite(maxBytes) ? maxBytes : undefined });
+    await ctx.db.patch(ticket._id, { status: "uploading", maxBytes: Number.isFinite(maxBytes) ? maxBytes : undefined });
     return Number.isFinite(maxBytes) ? maxBytes : null;
   },
 });
@@ -130,7 +129,7 @@ export const completeUpload = internalMutation({
     if (bytes <= 0 || (ticket.maxBytes !== undefined && bytes > ticket.maxBytes)) {
       throw new ConvexError("Upload exceeds the allowed size.");
     }
-    await ctx.db.patch(ticket._id, { status: "uploaded", storageId, bytes, startedAt: undefined, maxBytes: undefined });
+    await ctx.db.patch(ticket._id, { status: "uploaded", storageId, bytes, maxBytes: undefined });
   },
 });
 

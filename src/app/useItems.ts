@@ -70,7 +70,6 @@ export async function fetchPlainBlob(key: CryptoKey, item: ClipItem, onProgress?
   return decryptBlob(key, await res.blob(), item.m.mime || "application/octet-stream", onProgress, item.m.fid);
 }
 
-/** Uploads ciphertext through the same-origin ticketed endpoint, with progress. */
 export function uploadEncrypted(ticket: string, body: Blob, onProgress?: (f: number) => void): Promise<void> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
