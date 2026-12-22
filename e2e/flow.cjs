@@ -362,7 +362,7 @@ const BASE = process.env.BASE || 'http://localhost:5173';
     });
     await page.getByText('dropped-note.txt').first().waitFor({ timeout: 15000 });
   });
-  await step('multi-chunk file uploads and downloads byte for byte', async () => {
+  await step('ticketed multi-chunk file uploads and downloads byte for byte', async () => {
     const big = require('crypto').randomBytes(9 * 1024 * 1024); // CTB2 chunk is 4 MiB, so this is three chunks
     await page.setInputFiles('input[type=file]', [{ name: 'big-random.bin', mimeType: 'application/octet-stream', buffer: big }]);
     await page.getByText('big-random.bin').first().waitFor({ timeout: 60000 });

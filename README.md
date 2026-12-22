@@ -73,7 +73,7 @@ This option needs no open ports.
 2. Add a public hostname, for example `clip.example.com`. Point it at `http://localhost:8080`, or at `http://<host-ip>:PORT` if the tunnel runs on another machine.
 3. In `.env`, set `PUBLIC_URL=https://clip.example.com`.
 
-Cloudflare's free plan limits uploads to 100 MB per request. If you use the free plan, set `MAX_FILE_MB=100` or lower.
+Uploads are capped at 16 MiB so the backend can check actual bytes before storing a file. Set `MAX_FILE_MB` to a lower value if your proxy has a smaller limit; `0` uses the 16 MiB cap. This is below Cloudflare's 100 MB per-request limit on its free plan.
 
 ### 2. Your own reverse proxy
 
@@ -109,7 +109,7 @@ These are the variables in `.env`. Set them before you start, or change them and
 | `PORT` | `8080` | Port the web container listens on, on this machine. Point your tunnel or proxy here. |
 | `SIGNUP_MODE` | `owner` | `owner` allows only the first account (just you). `open` allows anyone who can reach it to sign up. |
 | `ITEM_TTL_HOURS` | `24` | How long items live, in hours. |
-| `MAX_FILE_MB` | `0` | Largest allowed file, in MB. `0` means unlimited. |
+| `MAX_FILE_MB` | `0` | Largest allowed file, in MB, up to a hard 16 MiB cap. `0` uses the cap. |
 | `MAX_LIVE_MB` | `0` | Total size allowed for items that are still live, in MB. `0` means unlimited. |
 | `GOOGLE_CLIENT_ID` | empty | Google OAuth client ID. Set it with `GOOGLE_CLIENT_SECRET` to turn on "Continue with Google". |
 | `GOOGLE_CLIENT_SECRET` | empty | Google OAuth client secret. |

@@ -1,6 +1,6 @@
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
-import type { Doc, Id } from "./_generated/dataModel";
+import type { Doc } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { authComponent } from "./auth";
 import { config } from "./lib/config";
@@ -8,8 +8,13 @@ import { requireUserId } from "./lib/auth";
 
 /** Delete an item's storage files, then the doc. */
 export async function deleteItemDoc(ctx: MutationCtx, doc: Doc<"items">) {
-  if (doc.blob) await ctx.storage.delete(doc.blob);
-  if (doc.thumb) await ctx.storage.delete(doc.thumb);
+  const storageIds = new Set([doc.blob, doc.thumb].filter((id): id is NonNullable<typeof id> => id !== undefined));
+  for (const id of storageIds) {
+    const blobs = await ctx.db.query("items").withIndex("by_blob", (q) => q.eq("blob", id)).collect();
+    const thumbs = await ctx.db.query("items").withIndex("by_thumb", (q) => q.eq("thumb", id)).collect();
+    if (blobs.some((item) => item._id !== doc._id) || thumbs.some((item) => item._id !== doc._id)) continue;
+    await ctx.storage.delete(id);
+  }
   await ctx.db.delete(doc._id);
 }
 
@@ -63,16 +68,79 @@ export const usage = query({
   },
 });
 
-export const generateUploadUrl = mutation({
-  args: { size: v.number() },
-  handler: async (ctx, { size }) => {
+export const createUploadTicket = mutation({
+  args: { token: v.string() },
+  handler: async (ctx, { token }) => {
     const userId = await requireUserId(ctx);
+    if (!/^[0-9a-f]{32}$/.test(token)) throw new ConvexError("Invalid upload ticket.");
+    const existing = await ctx.db.query("uploadTickets").withIndex("by_token", (q) => q.eq("token", token)).first();
+    if (existing) throw new ConvexError("Invalid upload ticket.");
+    const current = await ctx.db.query("uploadTickets").withIndex("by_user", (q) => q.eq("userId", userId)).collect();
+    if (current.length >= 10) throw new ConvexError("Too many pending uploads. Try again shortly.");
+    await ctx.db.insert("uploadTickets", {
+      token,
+      userId,
+      status: "issued",
+      expiresAt: Date.now() + 15 * 60_000,
+    });
+    return token;
+  },
+});
+
+/** Claim one upload ticket and reserve the caller's currently available quota. */
+export const beginUpload = internalMutation({
+  args: { token: v.string() },
+  handler: async (ctx, { token }) => {
+    const ticket = await ctx.db.query("uploadTickets").withIndex("by_token", (q) => q.eq("token", token)).first();
+    const now = Date.now();
+    if (!ticket || ticket.status === "uploaded" || ticket.expiresAt <= now) {
+      throw new ConvexError("Upload ticket expired. Try again.");
+    }
+
+    const userTickets = await ctx.db
+      .query("uploadTickets")
+      .withIndex("by_user", (q) => q.eq("userId", ticket.userId))
+      .collect();
+    if (userTickets.some((t) => t.token !== token && t.status === "uploading" && (t.startedAt ?? 0) > now - 5 * 60_000)) {
+      throw new ConvexError("Another upload is already in progress.");
+    }
+
+    const pendingBytes = userTickets.reduce(
+      (sum, t) => sum + (t.token !== token && t.expiresAt > now ? (t.status === "uploaded" ? (t.bytes ?? 0) : t.status === "uploading" ? (t.maxBytes ?? 0) : 0) : 0),
+      0,
+    );
     const { maxFileBytes, maxLiveBytes } = config();
-    if (maxFileBytes > 0 && size > maxFileBytes)
-      throw new ConvexError(`Files can be up to ${mb(maxFileBytes)} MB here.`);
-    if (maxLiveBytes > 0 && (await usedBytes(ctx, userId)) + size > maxLiveBytes)
-      throw new ConvexError("Your clipboard is full. Delete something or wait for items to expire.");
-    return await ctx.storage.generateUploadUrl();
+    const quotaLeft = maxLiveBytes > 0 ? maxLiveBytes - (await usedBytes(ctx, ticket.userId)) - pendingBytes : Infinity;
+    const maxBytes = Math.min(maxFileBytes > 0 ? maxFileBytes : Infinity, quotaLeft);
+    if (maxBytes <= 0) throw new ConvexError("Your clipboard is full. Delete something or wait for items to expire.");
+
+    await ctx.db.patch(ticket._id, { status: "uploading", startedAt: now, maxBytes: Number.isFinite(maxBytes) ? maxBytes : undefined });
+    return Number.isFinite(maxBytes) ? maxBytes : null;
+  },
+});
+
+export const completeUpload = internalMutation({
+  args: { token: v.string(), storageId: v.id("_storage"), bytes: v.number() },
+  handler: async (ctx, { token, storageId, bytes }) => {
+    const ticket = await ctx.db.query("uploadTickets").withIndex("by_token", (q) => q.eq("token", token)).first();
+    if (!ticket) throw new ConvexError("Upload ticket expired. Try again.");
+    if (ticket.status !== "uploading" || ticket.expiresAt <= Date.now()) {
+      throw new ConvexError("Upload ticket expired. Try again.");
+    }
+    if (bytes <= 0 || (ticket.maxBytes !== undefined && bytes > ticket.maxBytes)) {
+      throw new ConvexError("Upload exceeds the allowed size.");
+    }
+    await ctx.db.patch(ticket._id, { status: "uploaded", storageId, bytes, startedAt: undefined, maxBytes: undefined });
+  },
+});
+
+export const abortUpload = internalMutation({
+  args: { token: v.string() },
+  handler: async (ctx, { token }) => {
+    const ticket = await ctx.db.query("uploadTickets").withIndex("by_token", (q) => q.eq("token", token)).first();
+    if (!ticket) return;
+    if (ticket.storageId) await ctx.storage.delete(ticket.storageId);
+    await ctx.db.delete(ticket._id);
   },
 });
 
@@ -81,15 +149,24 @@ export const create = mutation({
     kind: v.union(v.literal("text"), v.literal("secret"), v.literal("image"), v.literal("file")),
     meta: v.string(),
     text: v.optional(v.string()),
-    blob: v.optional(v.id("_storage")),
-    thumb: v.optional(v.id("_storage")),
+    blobTicket: v.optional(v.string()),
+    thumbTicket: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const userId = await requireUserId(ctx);
     const { maxFileBytes, maxLiveBytes, maxTextBytes, itemTtlMs } = config();
+    const blobTicket = args.blobTicket ? await ctx.db.query("uploadTickets").withIndex("by_token", (q) => q.eq("token", args.blobTicket!)).first() : null;
+    const thumbTicket = args.thumbTicket ? await ctx.db.query("uploadTickets").withIndex("by_token", (q) => q.eq("token", args.thumbTicket!)).first() : null;
+    const ownedTickets = Array.from(new Map(
+      [blobTicket, thumbTicket]
+        .filter((t): t is NonNullable<typeof t> => !!t && t.userId === userId)
+        .map((t) => [t._id, t]),
+    ).values());
     const cleanup = async () => {
-      if (args.blob) await ctx.storage.delete(args.blob);
-      if (args.thumb) await ctx.storage.delete(args.thumb);
+      for (const ticket of ownedTickets) {
+        if (ticket.storageId) await ctx.storage.delete(ticket.storageId);
+        await ctx.db.delete(ticket._id);
+      }
     };
     // Returns rather than throws: a throw would roll back the cleanup and strand the upload.
     const fail = async (msg: string) => {
@@ -98,37 +175,41 @@ export const create = mutation({
     };
 
     const isText = args.kind === "text" || args.kind === "secret";
-    if (isText && (args.text === undefined || args.blob)) return fail("Invalid item.");
-    if (!isText && !args.blob) return fail("Invalid item.");
+    if (isText && (args.text === undefined || args.blobTicket || args.thumbTicket)) return fail("Invalid item.");
+    if (!isText && (!args.blobTicket || blobTicket?.userId !== userId || blobTicket.status !== "uploaded" || !blobTicket.storageId || blobTicket.expiresAt <= Date.now())) return fail("Invalid item.");
+    if (args.thumbTicket && (thumbTicket?.userId !== userId || thumbTicket.status !== "uploaded" || !thumbTicket.storageId || thumbTicket.expiresAt <= Date.now())) return fail("Invalid item.");
+    if (args.blobTicket && args.blobTicket === args.thumbTicket) return fail("Invalid item.");
     if (args.text !== undefined && args.text.length > maxTextBytes) return fail("That text is too long.");
 
-    const sizeOf = async (id?: Id<"_storage">) => {
-      if (!id) return 0;
-      const f = await ctx.db.system.get(id);
-      return f ? f.size : null;
-    };
-    const blobSize = await sizeOf(args.blob);
-    const thumbSize = await sizeOf(args.thumb);
-    if (blobSize === null || thumbSize === null) return fail("Upload not found. Please try again.");
+    const blob = blobTicket?.storageId;
+    const thumb = thumbTicket?.storageId;
+    const blobSize = blobTicket?.bytes ?? 0;
+    const thumbSize = thumbTicket?.bytes ?? 0;
     if (maxFileBytes > 0 && blobSize > maxFileBytes)
       return fail(`Files can be up to ${mb(maxFileBytes)} MB here.`);
 
     const bytes = args.meta.length + (args.text?.length ?? 0) + blobSize + thumbSize;
-    if (maxLiveBytes > 0 && (await usedBytes(ctx, userId)) + bytes > maxLiveBytes)
+    const now = Date.now();
+    const pending = (await ctx.db.query("uploadTickets").withIndex("by_user", (q) => q.eq("userId", userId)).collect())
+      .reduce((sum, t) => sum + (t.expiresAt > now && t.token !== args.blobTicket && t.token !== args.thumbTicket
+        ? t.status === "uploaded" ? (t.bytes ?? 0) : t.status === "uploading" ? (t.maxBytes ?? 0) : 0
+        : 0), 0);
+    if (maxLiveBytes > 0 && (await usedBytes(ctx, userId)) + pending + bytes > maxLiveBytes)
       return fail("Your clipboard is full. Delete something or wait for items to expire.");
 
-    const now = Date.now();
     const id = await ctx.db.insert("items", {
       userId,
       kind: args.kind,
       meta: args.meta,
       text: args.text,
-      blob: args.blob,
-      thumb: args.thumb,
+      blob,
+      thumb,
       bytes,
       createdAt: now,
       expiresAt: now + itemTtlMs,
     });
+    if (blobTicket) await ctx.db.delete(blobTicket._id);
+    if (thumbTicket) await ctx.db.delete(thumbTicket._id);
     return { id };
   },
 });
@@ -183,10 +264,24 @@ export const purgeOrphanUploads = internalMutation({
       if (byBlob) continue;
       const byThumb = await ctx.db.query("items").withIndex("by_thumb", (q) => q.eq("thumb", file._id)).first();
       if (byThumb) continue;
+      const byTicket = await ctx.db.query("uploadTickets").withIndex("by_storage", (q) => q.eq("storageId", file._id)).first();
+      if (byTicket) continue;
       await ctx.storage.delete(file._id);
     }
     if (!page.isDone) {
       await ctx.scheduler.runAfter(0, internal.items.purgeOrphanUploads, { cursor: page.continueCursor });
     }
+  },
+});
+
+export const purgeExpiredUploadTickets = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const tickets = await ctx.db.query("uploadTickets").withIndex("by_expiry", (q) => q.lte("expiresAt", Date.now())).take(100);
+    for (const ticket of tickets) {
+      if (ticket.storageId) await ctx.storage.delete(ticket.storageId);
+      await ctx.db.delete(ticket._id);
+    }
+    if (tickets.length === 100) await ctx.scheduler.runAfter(0, internal.items.purgeExpiredUploadTickets, {});
   },
 });

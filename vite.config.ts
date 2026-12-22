@@ -13,6 +13,7 @@ export default defineConfig({
     strictPort: true,
     proxy: {
       "/api/auth": { target: "http://127.0.0.1:3211", changeOrigin: false },
+      "/api/upload": { target: "http://127.0.0.1:3211", changeOrigin: false },
       "/api": { target: "http://127.0.0.1:3210", ws: true, changeOrigin: false },
     },
   },

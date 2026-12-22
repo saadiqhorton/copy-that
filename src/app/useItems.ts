@@ -70,17 +70,17 @@ export async function fetchPlainBlob(key: CryptoKey, item: ClipItem, onProgress?
   return decryptBlob(key, await res.blob(), item.m.mime || "application/octet-stream", onProgress, item.m.fid);
 }
 
-/** Uploads already-encrypted bytes to a Convex upload URL, with progress. */
-export function uploadEncrypted(url: string, body: Blob, onProgress?: (f: number) => void): Promise<string> {
+/** Uploads ciphertext through the same-origin ticketed endpoint, with progress. */
+export function uploadEncrypted(ticket: string, body: Blob, onProgress?: (f: number) => void): Promise<void> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open("POST", url);
+    xhr.open("POST", "/api/upload");
+    xhr.setRequestHeader("X-Upload-Ticket", ticket);
     xhr.setRequestHeader("Content-Type", "application/octet-stream");
     xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress?.(e.loaded / e.total); };
     xhr.onload = () => {
-      if (xhr.status >= 200 && xhr.status < 300) {
-        try { resolve(JSON.parse(xhr.responseText).storageId); } catch { reject(new Error("Upload failed.")); }
-      } else reject(new Error(`Upload failed (${xhr.status}).`));
+      if (xhr.status >= 200 && xhr.status < 300) resolve();
+      else reject(new Error(xhr.responseText || `Upload failed (${xhr.status}).`));
     };
     xhr.onerror = () => reject(new Error("Upload failed. Check your connection."));
     xhr.send(body);

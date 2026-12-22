@@ -198,7 +198,8 @@ Convex env vars, set with `npx convex env set NAME value`. The backend reads the
 | `JWKS` | from `auth:rotateKeys` | Static token-signing keys. |
 | `SIGNUP_MODE` | `owner` | `owner` allows only the first account. `open` allows anyone. |
 | `ITEM_TTL_HOURS` | `24` | Item lifetime in hours. |
-| `MAX_FILE_MB`, `MAX_LIVE_MB` | `0` | Limits. 0 is unlimited. |
+| `MAX_FILE_MB` | `0` | Per-file limit up to 16 MiB. `0` uses the 16 MiB safety cap; larger configured values are capped at 16 MiB. |
+| `MAX_LIVE_MB` | `0` | Total live-item limit. `0` means unlimited. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | unset | Turn on "Continue with Google". The redirect URI is `<SITE_URL>/api/auth/callback/google`. |
 
 List the names that are set:
@@ -212,6 +213,8 @@ The script reads `SIGNUP_MODE`, `ITEM_TTL_HOURS`, `MAX_FILE_MB` and `MAX_LIVE_MB
 ```bash
 npx convex env set SIGNUP_MODE open
 ```
+
+Uploads use an authenticated, short-lived ticket and a same-origin HTTP action. The action checks the actual request stream against the remaining per-user quota before storing ciphertext, then records the storage ID against that ticket. A hard 16 MiB per-file cap keeps the buffering HTTP action within Convex's runtime memory limit; the old unlimited per-file setting is no longer supported. `MAX_FILE_MB` can set a lower cap.
 
 In Docker you do not set these by hand. Put `PUBLIC_URL`, `PORT`, `SIGNUP_MODE`, `ITEM_TTL_HOURS`, `MAX_FILE_MB`, `MAX_LIVE_MB`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env` (see `.env.example`). `docker/server-entrypoint.sh` maps them onto the Convex vars on every start, using `PUBLIC_URL` as `SITE_URL`. It keeps the auth secret and the JWKS in the data volume.
 

@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Security
+
+- File uploads now use owner-bound, one-time tickets and enforce actual request bytes before storage. Uploads have a hard 16 MiB per-file cap; `MAX_FILE_MB` can lower it, and `0` uses the cap.
+- Completed but unused uploads count against live quota and expire after 15 minutes.
+
 ## [0.2.0] - 2026-12-18
 
 ### Added
