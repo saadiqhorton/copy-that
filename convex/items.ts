@@ -69,19 +69,31 @@ export const usage = query({
 });
 
 export const createUploadTicket = mutation({
-  args: { token: v.string() },
-  handler: async (ctx, { token }) => {
+  args: { token: v.string(), size: v.number() },
+  handler: async (ctx, { token, size }) => {
     const userId = await requireUserId(ctx);
     if (!/^[0-9a-f]{32}$/.test(token)) throw new ConvexError("Invalid upload ticket.");
+    const { maxFileBytes, maxLiveBytes } = config();
+    if (!Number.isSafeInteger(size) || size <= 0 || size > maxFileBytes) {
+      throw new ConvexError(`Files can be up to ${mb(maxFileBytes)} MB here.`);
+    }
     const existing = await ctx.db.query("uploadTickets").withIndex("by_token", (q) => q.eq("token", token)).first();
     if (existing) throw new ConvexError("Invalid upload ticket.");
     const current = await ctx.db.query("uploadTickets").withIndex("by_user", (q) => q.eq("userId", userId)).collect();
     if (current.length >= 10) throw new ConvexError("Too many pending uploads. Try again shortly.");
+    const now = Date.now();
+    const pendingBytes = current.reduce((sum, ticket) => sum + (ticket.expiresAt > now
+      ? ticket.status === "uploaded" ? (ticket.bytes ?? 0) : (ticket.maxBytes ?? 0)
+      : 0), 0);
+    if (maxLiveBytes > 0 && (await usedBytes(ctx, userId)) + pendingBytes + size > maxLiveBytes) {
+      throw new ConvexError("Your clipboard is full. Delete something or wait for items to expire.");
+    }
     await ctx.db.insert("uploadTickets", {
       token,
       userId,
       status: "issued",
-      expiresAt: Date.now() + 15 * 60_000,
+      expiresAt: now + 15 * 60_000,
+      maxBytes: size,
     });
     return token;
   },
@@ -100,21 +112,19 @@ export const beginUpload = internalMutation({
       .query("uploadTickets")
       .withIndex("by_user", (q) => q.eq("userId", ticket.userId))
       .collect();
-    if (userTickets.some((t) => t.token !== token && t.status === "uploading" && t.expiresAt > now)) {
-      throw new ConvexError("Another upload is already in progress.");
-    }
-
     const pendingBytes = userTickets.reduce(
-      (sum, t) => sum + (t.token !== token && t.expiresAt > now ? (t.status === "uploaded" ? (t.bytes ?? 0) : t.status === "uploading" ? (t.maxBytes ?? 0) : 0) : 0),
+      (sum, t) => sum + (t.token !== token && t.expiresAt > now ? (t.status === "uploaded" ? (t.bytes ?? 0) : (t.maxBytes ?? 0)) : 0),
       0,
     );
     const { maxFileBytes, maxLiveBytes } = config();
     const quotaLeft = maxLiveBytes > 0 ? maxLiveBytes - (await usedBytes(ctx, ticket.userId)) - pendingBytes : Infinity;
-    const maxBytes = Math.min(maxFileBytes > 0 ? maxFileBytes : Infinity, quotaLeft);
-    if (maxBytes <= 0) throw new ConvexError("Your clipboard is full. Delete something or wait for items to expire.");
+    const maxBytes = ticket.maxBytes;
+    if (maxBytes === undefined || maxBytes <= 0 || maxBytes > maxFileBytes || maxBytes > quotaLeft) {
+      throw new ConvexError("Your clipboard is full. Delete something or wait for items to expire.");
+    }
 
-    await ctx.db.patch(ticket._id, { status: "uploading", maxBytes: Number.isFinite(maxBytes) ? maxBytes : undefined });
-    return Number.isFinite(maxBytes) ? maxBytes : null;
+    await ctx.db.patch(ticket._id, { status: "uploading" });
+    return maxBytes;
   },
 });
 
@@ -191,7 +201,7 @@ export const create = mutation({
     const now = Date.now();
     const pending = (await ctx.db.query("uploadTickets").withIndex("by_user", (q) => q.eq("userId", userId)).collect())
       .reduce((sum, t) => sum + (t.expiresAt > now && t.token !== args.blobTicket && t.token !== args.thumbTicket
-        ? t.status === "uploaded" ? (t.bytes ?? 0) : t.status === "uploading" ? (t.maxBytes ?? 0) : 0
+        ? t.status === "uploaded" ? (t.bytes ?? 0) : (t.maxBytes ?? 0)
         : 0), 0);
     if (maxLiveBytes > 0 && (await usedBytes(ctx, userId)) + pending + bytes > maxLiveBytes)
       return fail("Your clipboard is full. Delete something or wait for items to expire.");

@@ -73,7 +73,7 @@ export function Clipboard({ cryptoKey: key, theme, onToggleTheme, onLock }: {
     try {
       const thumbPlain = kind === "image" ? await makeThumbnail(file) : null;
       const body = await encryptBlob(key, file, (f) => setProgress(f * 0.3));
-      const blobTicket = await createUploadTicket({ token: randomId() });
+      const blobTicket = await createUploadTicket({ token: randomId(), size: body.size });
       await uploadEncrypted(blobTicket, body, (f) => setProgress(0.3 + f * 0.65));
       const fid = await blobFileId(body);
       let thumbTicket: string | undefined;
@@ -81,7 +81,7 @@ export function Clipboard({ cryptoKey: key, theme, onToggleTheme, onLock }: {
       if (thumbPlain) {
         const tBody = await encryptBlob(key, thumbPlain);
         thid = await blobFileId(tBody);
-        thumbTicket = await createUploadTicket({ token: randomId() });
+        thumbTicket = await createUploadTicket({ token: randomId(), size: tBody.size });
         await uploadEncrypted(thumbTicket, tBody);
       }
       const meta: ItemMeta = { name, mime: file.type || "application/octet-stream", size: file.size, fid, thid };
