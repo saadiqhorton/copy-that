@@ -11,6 +11,9 @@
 	handle /api/auth/* {
 		reverse_proxy {$SERVER_HOST:server}:3211
 	}
+	handle /api/upload {
+		reverse_proxy {$SERVER_HOST:server}:3211
+	}
 	# Convex sync (WebSocket), queries, mutations and encrypted file storage.
 	handle /api/* {
 		reverse_proxy {$SERVER_HOST:server}:3210

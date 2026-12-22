@@ -29,4 +29,18 @@ export default defineSchema({
     .index("by_expires", ["expiresAt"])
     .index("by_blob", ["blob"])
     .index("by_thumb", ["thumb"]),
+
+  uploadTickets: defineTable({
+    token: v.string(),
+    userId: v.string(),
+    status: v.union(v.literal("issued"), v.literal("uploading"), v.literal("uploaded")),
+    expiresAt: v.number(),
+    maxBytes: v.optional(v.number()),
+    storageId: v.optional(v.id("_storage")),
+    bytes: v.optional(v.number()),
+  })
+    .index("by_token", ["token"])
+    .index("by_user", ["userId"])
+    .index("by_expiry", ["expiresAt"])
+    .index("by_storage", ["storageId"]),
 });

@@ -2,6 +2,7 @@ import { createClient, type AuthFunctions, type GenericCtx } from "@convex-dev/b
 import { convex, crossDomain } from "@convex-dev/better-auth/plugins";
 import { betterAuth } from "better-auth/minimal";
 import { APIError } from "better-auth/api";
+import { ConvexError } from "convex/values";
 import { components, internal } from "./_generated/api";
 import type { DataModel } from "./_generated/dataModel";
 import { internalAction, internalQuery, query } from "./_generated/server";
@@ -14,8 +15,11 @@ export const authComponent = createClient<DataModel>(components.betterAuth, {
   authFunctions,
   triggers: {
     user: {
-      // Same transaction as the insert: record every account so sign-up rules can count them.
+      // Same transaction as the insert: atomically enforce owner-only signup and record the account.
       onCreate: async (ctx, doc) => {
+        if (config().signupMode !== "open" && await ctx.db.query("members").first()) {
+          throw new ConvexError("Sign-up is closed on this Copy That.");
+        }
         await ctx.db.insert("members", { userId: doc._id, createdAt: Date.now() });
       },
       onDelete: async (ctx, doc) => {

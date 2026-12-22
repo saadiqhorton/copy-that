@@ -1,9 +1,21 @@
 import { deriveInThread, type KdfParams } from "./kdf";
+import { z } from "zod";
 
 export type { KdfParams };
 export class WrongPassphraseError extends Error {}
 export type VaultRecord = { salt: string; kdf: KdfParams; wrappedKey: string };
 export const DEFAULT_KDF: KdfParams = { m: 65536, t: 3, p: 1 };
+const KdfParamsSchema = z.object({
+  m: z.number().int().min(8).max(DEFAULT_KDF.m),
+  t: z.number().int().min(1).max(DEFAULT_KDF.t),
+  p: z.literal(DEFAULT_KDF.p),
+}).strict();
+
+function parseKdfParams(value: unknown): KdfParams {
+  const result = KdfParamsSchema.safeParse(value);
+  if (!result.success) throw new Error("This vault uses unsupported encryption settings.");
+  return result.data;
+}
 
 const subtle = () => globalThis.crypto.subtle;
 const rand = (n: number) => globalThis.crypto.getRandomValues(new Uint8Array(n));
@@ -60,19 +72,21 @@ const importMaster = (raw: Uint8Array) =>
 
 // ---- vault ----
 export async function createVault(passphrase: string, kdf: KdfParams = DEFAULT_KDF) {
+  const params = parseKdfParams(kdf);
   const salt = rand(16);
-  const wrap = await wrappingKey(passphrase, salt, kdf);
+  const wrap = await wrappingKey(passphrase, salt, params);
   let raw: Uint8Array | null = rand(32);
   const iv = rand(12);
   const ct = new Uint8Array(await subtle().encrypt({ name: "AES-GCM", iv }, wrap, raw as BufferSource));
   const key = await importMaster(raw);
   raw.fill(0);
   raw = null;
-  return { record: { salt: toB64(salt), kdf, wrappedKey: toB64(concat(iv, ct)) }, key };
+  return { record: { salt: toB64(salt), kdf: params, wrappedKey: toB64(concat(iv, ct)) }, key };
 }
 
 export async function unlockVault(passphrase: string, record: VaultRecord): Promise<CryptoKey> {
-  const wrap = await wrappingKey(passphrase, fromB64(record.salt), record.kdf);
+  const kdf = parseKdfParams(record.kdf);
+  const wrap = await wrappingKey(passphrase, fromB64(record.salt), kdf);
   const w = fromB64(record.wrappedKey);
   let raw: Uint8Array;
   try {

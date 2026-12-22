@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
-import type { Id } from "../../convex/_generated/dataModel";
 import { blobFileId, encryptBlob, encryptJSON, encryptString, idAad, makeThumbnail, randomId } from "../crypto";
 import { errorMessage, extOf, formatBytes, timeLeft, typeLabel } from "../lib/format";
 import type { Theme } from "../lib/theme";
@@ -25,7 +24,7 @@ export function Clipboard({ cryptoKey: key, theme, onToggleTheme, onLock }: {
   const raw = useQuery(api.items.list);
   const usage = useQuery(api.items.usage);
   const items = useDecryptedItems(key, raw);
-  const genUrl = useMutation(api.items.generateUploadUrl);
+  const createUploadTicket = useMutation(api.items.createUploadTicket);
   const createItem = useMutation(api.items.create);
   const create = async (args: Parameters<typeof createItem>[0]) => {
     const res = await createItem(args);
@@ -74,24 +73,26 @@ export function Clipboard({ cryptoKey: key, theme, onToggleTheme, onLock }: {
     try {
       const thumbPlain = kind === "image" ? await makeThumbnail(file) : null;
       const body = await encryptBlob(key, file, (f) => setProgress(f * 0.3));
-      const blob = (await uploadEncrypted(await genUrl({ size: body.size }), body, (f) => setProgress(0.3 + f * 0.65))) as Id<"_storage">;
+      const blobTicket = await createUploadTicket({ token: randomId(), size: body.size });
+      await uploadEncrypted(blobTicket, body, (f) => setProgress(0.3 + f * 0.65));
       const fid = await blobFileId(body);
-      let thumb: Id<"_storage"> | undefined;
+      let thumbTicket: string | undefined;
       let thid: string | undefined;
       if (thumbPlain) {
         const tBody = await encryptBlob(key, thumbPlain);
         thid = await blobFileId(tBody);
-        thumb = (await uploadEncrypted(await genUrl({ size: tBody.size }), tBody)) as Id<"_storage">;
+        thumbTicket = await createUploadTicket({ token: randomId(), size: tBody.size });
+        await uploadEncrypted(thumbTicket, tBody);
       }
       const meta: ItemMeta = { name, mime: file.type || "application/octet-stream", size: file.size, fid, thid };
-      await create({ kind, meta: await encryptJSON(key, meta), blob, thumb });
+      await create({ kind, meta: await encryptJSON(key, meta), blobTicket, thumbTicket });
       say("Encrypted and uploaded", "upload");
     } catch (e) {
       say(errorMessage(e), "close");
     } finally {
       setPending((p) => p.filter((x) => x.id !== id));
     }
-  }, [create, genUrl, key, say, usage?.maxFileBytes]);
+  }, [create, createUploadTicket, key, say, usage?.maxFileBytes]);
 
   // Paste anywhere (outside text fields), and drop files anywhere.
   useEffect(() => {
