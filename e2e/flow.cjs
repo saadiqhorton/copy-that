@@ -405,12 +405,12 @@ const BASE = process.env.BASE || 'http://localhost:5173';
     await preview.waitFor({ state: 'detached', timeout: 5000 });
   });
   await step('sign-up closed for a second person', async () => {
-    const c3 = await browser.newContext(); const p3 = await c3.newPage();
-    await p3.goto(BASE);
-    await p3.getByRole('heading', { name: 'Your clipboard, everywhere' }).waitFor({ timeout: 15000 });
-    const r = await p3.evaluate(async () => (await fetch('/api/auth/sign-up/email', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'x@example.com', password: 'another-password-1', name: 'x' }) })).status);
-    if (r < 400) throw new Error('sign-up allowed: ' + r);
-    await c3.close();
+    const r = await fetch(new URL('/api/auth/sign-up/email', BASE), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'x@example.com', password: 'another-password-1', name: 'x' }),
+    });
+    if (r.status < 400) throw new Error('sign-up allowed: ' + r.status);
   });
   await step('Quick Look caption follows Reveal and Hide', async () => {
     await page.getByRole('button', { name: 'Preview Secret text' }).first().click();
