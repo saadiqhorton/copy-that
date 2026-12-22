@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Security
 
+- Unlock rejects vault records with unsafe Argon2id settings before starting key derivation.
 - File uploads now use owner-bound, one-time tickets and enforce actual request bytes before storage. Uploads have a hard 16 MiB per-file cap; `MAX_FILE_MB` can lower it, and `0` uses the cap.
 - Completed but unused uploads count against live quota and expire after 15 minutes.
 

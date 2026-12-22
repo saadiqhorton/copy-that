@@ -27,6 +27,11 @@ describe("vault", () => {
     expect((await unlockVault("pw", record)).extractable).toBe(false);
     await expect(crypto.subtle.exportKey("raw", key)).rejects.toThrow();
   });
+  it("rejects KDF settings above the supported resource limit", async () => {
+    const { record } = await createVault("pw", kdf);
+    const unbounded = { ...record, kdf: { ...record.kdf, m: Number.MAX_SAFE_INTEGER } };
+    await expect(unlockVault("pw", unbounded)).rejects.toThrow("unsupported encryption settings");
+  });
 });
 
 describe("strings/json", () => {
