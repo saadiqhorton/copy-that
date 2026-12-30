@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- `.txt` and `.md` files have a **Copy text** button that copies the file's text as written, with indentation, blank lines and line endings kept. **Download** is still there. Enter on a focused card copies too.
+
 ### Security
 
 - Unlock rejects vault records with unsafe Argon2id settings before starting key derivation.

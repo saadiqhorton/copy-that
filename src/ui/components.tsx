@@ -145,6 +145,8 @@ export interface QuickLookProps {
   ext?: string;
   text?: string;
   action?: string;
+  /** Default: download for files, copy otherwise. */
+  actionIcon?: IconName;
   onAction?: () => void;
   onClose?: () => void;
   animate?: boolean;
@@ -680,7 +682,7 @@ export function QuickLook(p: QuickLookProps) {
         <Button
           variant="primary"
           size="sm"
-          icon={kind === "file" ? "download" : "copy"}
+          icon={p.actionIcon || (kind === "file" ? "download" : "copy")}
           onClick={p.onAction}
         >
           {p.action || (kind === "file" ? "Download" : "Copy")}

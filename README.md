@@ -11,7 +11,7 @@ Items delete themselves after 24 hours. You can change this with `ITEM_TTL_HOURS
 - Paste with ⌘V / Ctrl V anywhere on the page, drag and drop files, use Upload, or create New text.
 - New text has an option to hide secrets until you reveal them.
 - Search with ⌘K / Ctrl K.
-- Quick Look preview, copy back, download and delete.
+- Quick Look preview, copy back, download and delete. `.txt` and `.md` files can be copied as text, formatting intact.
 - Light and Midnight (dark) themes.
 - Lock button. The app also locks after 30 minutes idle.
 
