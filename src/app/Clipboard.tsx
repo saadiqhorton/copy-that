@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { blobFileId, encryptBlob, encryptJSON, encryptString, idAad, makeThumbnail, randomId } from "../crypto";
-import { errorMessage, extOf, formatBytes, timeLeft, typeLabel } from "../lib/format";
+import { errorMessage, extOf, formatBytes, isTextFile, readText, timeLeft, typeLabel } from "../lib/format";
 import type { Theme } from "../lib/theme";
 import {
   AppHeader, Button, CommandPalette, EmptyState, IconButton, ItemCard, Overlay, QuickLook,
@@ -142,6 +142,10 @@ export function Clipboard({ cryptoKey: key, theme, onToggleTheme, onLock }: {
     try {
       if (item.kind === "text" || item.kind === "secret") {
         await navigator.clipboard.writeText(item.plain ?? "");
+        return say("Copied to clipboard", "check");
+      }
+      if (item.kind === "file" && isTextFile(item.m.name)) {
+        await writeTextWhenReady(fetchPlainBlob(key, item).then(readText));
         return say("Copied to clipboard", "check");
       }
       const blob = await fetchPlainBlob(key, item);
@@ -367,6 +371,7 @@ function Preview({ item, cryptoKey, meta, onClose, onCopy, onDownload, onDelete 
   }, [item, cryptoKey]);
 
   const isText = item.kind === "text" || item.kind === "secret";
+  const textFile = item.kind === "file" && isTextFile(item.m.name);
   return (
     <Overlay align="center" onDismiss={onClose}>
       <div className="preview-wrap" ref={wrapRef}>
@@ -379,7 +384,8 @@ function Preview({ item, cryptoKey, meta, onClose, onCopy, onDownload, onDelete 
           ext={extOf(item.m.name)}
           text={isText ? (revealed ? item.plain : "•••••••• Hidden. Choose Reveal to show it.") : undefined}
           action={isText ? "Copy text" : item.kind === "image" ? "Copy image" : "Download"}
-          onAction={onCopy}
+          onAction={textFile ? onDownload : onCopy}
+          extra={textFile ? { label: "Copy text", icon: "copy", onClick: onCopy } : undefined}
           onClose={onClose}
         />
         <div className="preview-actions">
@@ -420,6 +426,21 @@ function Compose({ onClose, onSave }: { onClose: () => void; onSave: (text: stri
       </form>
     </Overlay>
   );
+}
+
+/**
+ * Copies text that is still being fetched. The clipboard is claimed right away, while the click
+ * still counts as a user gesture: Safari refuses a write that starts after a download.
+ */
+async function writeTextWhenReady(text: Promise<string>): Promise<void> {
+  if (!("ClipboardItem" in window)) return navigator.clipboard.writeText(await text);
+  const data = text.then((t) => new Blob([t], { type: "text/plain" }));
+  try {
+    await navigator.clipboard.write([new ClipboardItem({ "text/plain": data })]);
+  } catch (e) {
+    await data; // if the file was the problem, report that and not the clipboard's error
+    throw e;
+  }
 }
 
 function download(blob: Blob, name: string) {

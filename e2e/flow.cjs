@@ -515,7 +515,7 @@ const BASE = process.env.BASE || 'http://localhost:5173';
   });
   await step('a filter with no matches says so', async () => {
     // Earlier steps leave files behind (dropped-note.txt, big-random.bin). Delete every file through the UI so the
-    // Files filter has no match, whatever those steps left. No later step uses a file.
+    // Files filter has no match, whatever those steps left. Later steps upload any file they need.
     const show = page.getByRole('group', { name: 'Show' });
     await show.getByRole('button', { name: 'Files' }).click();
     const cards = page.locator('.ct-card');
@@ -528,6 +528,57 @@ const BASE = process.env.BASE || 'http://localhost:5173';
     await page.getByText('No files here yet.').waitFor({ timeout: 5000 });
     await show.getByRole('button', { name: 'All' }).click();
     await page.getByText('pasted hello world').first().waitFor({ timeout: 5000 });
+  });
+  await step('txt and md files copy their text exactly', async () => {
+    const md = '# Title\n\n  - indented **bold** item\n\tcode\twith tabs   \n\n\n```sh\necho "caf\u00e9 \u2713"\n```\n';
+    const txt = 'first line\r\n    second line\r\n';
+    const wide = 'saved as UTF-16\n  still indented';
+    await page.setInputFiles('input[type=file]', [
+      { name: 'format-check.md', mimeType: 'text/markdown', buffer: Buffer.from(md) },
+      { name: 'windows-notes.TXT', mimeType: 'text/plain', buffer: Buffer.from(txt) },
+      { name: 'wide-notes.txt', mimeType: 'text/plain', buffer: Buffer.from('\ufeff' + wide, 'utf16le') },
+      { name: 'not-really.txt', mimeType: 'text/plain', buffer: Buffer.from([0xc3, 0x28, 0x00, 0xff]) },
+    ]);
+    const card = (name) => page.getByRole('button', { name: 'Preview ' + name, exact: true });
+    const dlg = page.getByRole('dialog', { name: /Preview/ });
+    const clip = () => page.evaluate(() => navigator.clipboard.readText());
+    // The copy finishes after the file downloads and decrypts, so poll until the clipboard changes.
+    const expectClip = async (want, what) => {
+      let got = await clip();
+      for (let i = 0; i < 100 && got === 'untouched'; i++) { await page.waitForTimeout(100); got = await clip(); }
+      if (got !== want) throw new Error(what + ': clipboard has ' + JSON.stringify(got));
+    };
+    // Wait for all four uploads: each new card reflows the grid under the pointer.
+    for (const name of ['format-check.md', 'windows-notes.TXT', 'wide-notes.txt', 'not-really.txt']) await card(name).waitFor({ timeout: 30000 });
+    await page.waitForFunction(() => !document.body.innerText.includes('Encrypting and uploading'), null, { timeout: 60000 });
+    const copyFrom = async (name) => {
+      await page.evaluate(() => navigator.clipboard.writeText('untouched'));
+      await card(name).click();
+      await dlg.getByRole('button', { name: 'Copy text' }).click();
+    };
+    for (const [name, want] of [['format-check.md', md], ['windows-notes.TXT', txt], ['wide-notes.txt', wide]]) {
+      await copyFrom(name);
+      await expectClip(want, name);
+      await page.keyboard.press('Escape');
+      await dlg.waitFor({ state: 'detached', timeout: 5000 });
+    }
+    // Download stays the main button, next to Copy text, with the same bytes.
+    await card('format-check.md').click();
+    const main = dlg.getByRole('button', { name: 'Download' });
+    if (!await main.evaluate((el) => el.classList.contains('ct-btn-primary'))) throw new Error('Download is not the main button');
+    const d = await downloadAfter(page, () => main.click());
+    if (fs.readFileSync(await d.path(), 'utf8') !== md) throw new Error('downloaded markdown differs');
+    await page.keyboard.press('Escape');
+    // Enter on a focused card copies, the same as for a text item.
+    await page.evaluate(() => navigator.clipboard.writeText('untouched'));
+    await card('format-check.md').press('Enter');
+    await expectClip(md, 'Enter on the markdown card');
+    // A file that is not really text says so and leaves the clipboard alone.
+    await copyFrom('not-really.txt');
+    await page.getByText("This file isn't readable as text. Download it instead.").waitFor({ timeout: 10000 });
+    if (await clip() !== 'untouched') throw new Error('unreadable file changed the clipboard: ' + JSON.stringify(await clip()));
+    await page.keyboard.press('Escape');
+    await dlg.waitFor({ state: 'detached', timeout: 5000 });
   });
   await step('keep unlocked survives a reload until Lock is pressed', async () => {
     const { c, p } = await newPage({ viewport: { width: 1280, height: 860 } });
@@ -667,6 +718,10 @@ const BASE = process.env.BASE || 'http://localhost:5173';
       await p.getByText('pasted hello world').first().click();
       await p.getByRole('dialog', { name: /Preview/ }).waitFor({ timeout: 5000 });
       await at('preview');
+      await p.keyboard.press('Escape');
+      await p.getByRole('button', { name: 'Preview format-check.md', exact: true }).click();
+      await p.getByRole('dialog', { name: /Preview/ }).getByRole('button', { name: 'Copy text' }).waitFor({ timeout: 5000 });
+      await at('text file preview');
       await p.keyboard.press('Escape');
       await p.locator('.ct-trigger').click();
       await p.getByRole('dialog', { name: 'Search clipboard' }).waitFor({ timeout: 5000 });

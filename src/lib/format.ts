@@ -38,3 +38,22 @@ export function errorMessage(e: unknown): string {
   const msg = (e as { message?: string })?.message;
   return msg && msg.length < 200 ? msg : "Something went wrong. Try again.";
 }
+
+/** Files whose contents can be copied as text. */
+export function isTextFile(name: string): boolean {
+  return ["txt", "md", "markdown"].includes(extOf(name));
+}
+
+/**
+ * The file's text exactly as written: indentation, blank lines and line endings stay. Only the
+ * byte order mark, which names the encoding, is dropped. Throws rather than return garbled text.
+ */
+export async function readText(blob: Blob): Promise<string> {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  const encoding = bytes[0] === 0xff && bytes[1] === 0xfe ? "utf-16le" : bytes[0] === 0xfe && bytes[1] === 0xff ? "utf-16be" : "utf-8";
+  try {
+    const text = new TextDecoder(encoding, { fatal: true }).decode(bytes);
+    if (!text.includes("\0")) return text;
+  } catch { /* not valid in that encoding */ }
+  throw new Error("This file isn't readable as text. Download it instead.");
+}
