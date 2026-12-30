@@ -562,9 +562,11 @@ const BASE = process.env.BASE || 'http://localhost:5173';
       await page.keyboard.press('Escape');
       await dlg.waitFor({ state: 'detached', timeout: 5000 });
     }
-    // Download stays available next to Copy text, with the same bytes.
+    // Download stays the main button, next to Copy text, with the same bytes.
     await card('format-check.md').click();
-    const d = await downloadAfter(page, () => previewAction(page, 'Download').click());
+    const main = dlg.getByRole('button', { name: 'Download' });
+    if (!await main.evaluate((el) => el.classList.contains('ct-btn-primary'))) throw new Error('Download is not the main button');
+    const d = await downloadAfter(page, () => main.click());
     if (fs.readFileSync(await d.path(), 'utf8') !== md) throw new Error('downloaded markdown differs');
     await page.keyboard.press('Escape');
     // Enter on a focused card copies, the same as for a text item.

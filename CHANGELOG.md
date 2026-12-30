@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
-- `.txt` and `.md` files have a **Copy text** button that copies the file's text as written, with indentation, blank lines and line endings kept. **Download** is still there. Enter on a focused card copies too.
+- `.txt` and `.md` files have a **Copy text** button that copies the file's text as written, with indentation, blank lines and line endings kept. **Download** stays the main button. Enter on a focused card copies too.
 
 ### Security
 

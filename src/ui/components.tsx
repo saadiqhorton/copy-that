@@ -145,9 +145,9 @@ export interface QuickLookProps {
   ext?: string;
   text?: string;
   action?: string;
-  /** Default: download for files, copy otherwise. */
-  actionIcon?: IconName;
   onAction?: () => void;
+  /** A second button, shown before the main one. */
+  extra?: { label: string; icon: IconName; onClick: () => void };
   onClose?: () => void;
   animate?: boolean;
 }
@@ -672,17 +672,22 @@ export function QuickLook(p: QuickLookProps) {
 
   return (
     <div className={cx("ct-sheet", p.animate && "ct-enter")} role="dialog" aria-label={"Preview " + (p.name || "")} tabIndex={-1}>
-      <div className="ct-sheet-head">
+      <div className={cx("ct-sheet-head", p.extra && "ct-sheet-head-pair")}>
         <div className="ct-sheet-title">
           <div className="ct-name" style={{ fontSize: 15 }}>
             {p.name}
           </div>
           <div className="ct-meta">{p.meta}</div>
         </div>
+        {p.extra ? (
+          <Button size="sm" icon={p.extra.icon} className="ct-sheet-extra" onClick={p.extra.onClick}>
+            {p.extra.label}
+          </Button>
+        ) : null}
         <Button
           variant="primary"
           size="sm"
-          icon={p.actionIcon || (kind === "file" ? "download" : "copy")}
+          icon={kind === "file" ? "download" : "copy"}
           onClick={p.onAction}
         >
           {p.action || (kind === "file" ? "Download" : "Copy")}

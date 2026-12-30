@@ -383,16 +383,16 @@ function Preview({ item, cryptoKey, meta, onClose, onCopy, onDownload, onDelete 
           src={src ?? item.thumbSrc}
           ext={extOf(item.m.name)}
           text={isText ? (revealed ? item.plain : "•••••••• Hidden. Choose Reveal to show it.") : undefined}
-          action={isText || textFile ? "Copy text" : item.kind === "image" ? "Copy image" : "Download"}
-          actionIcon={textFile ? "copy" : undefined}
-          onAction={onCopy}
+          action={isText ? "Copy text" : item.kind === "image" ? "Copy image" : "Download"}
+          onAction={textFile ? onDownload : onCopy}
+          extra={textFile ? { label: "Copy text", icon: "copy", onClick: onCopy } : undefined}
           onClose={onClose}
         />
         <div className="preview-actions">
           {item.kind === "secret" && (
             <Button size="sm" variant="ghost" icon="eyeOff" onClick={() => setRevealed((r) => !r)}>{revealed ? "Hide" : "Reveal"}</Button>
           )}
-          {(item.kind === "image" || textFile) && (
+          {item.kind === "image" && (
             <Button size="sm" variant="ghost" icon="download" onClick={onDownload}>Download</Button>
           )}
           <div className="ct-spacer" />
